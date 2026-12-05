@@ -187,6 +187,11 @@ managed by systemd. uvicorn needs `--proxy-headers` (and
 `--forwarded-allow-ips`), or the rate limiter counts every request as coming
 from the proxy's IP.
 
+The server's own config (nginx site, systemd unit, sudoers rule) is copied in
+[`deploy/`](deploy/README.md), along with the steps to rebuild the Droplet from
+scratch and `deploy/check-drift.sh`, which compares those copies with what is
+live.
+
 Two accounts on the Droplet, neither of them root:
 
 - **`www-data` runs the app.** Set by the drop-in
