@@ -145,8 +145,8 @@ not on the Droplet, so neither the server nor GitHub can read these files.
 
 At 18:30 UTC the private `thatjakewang/jakewang-backups` repo's workflow logs
 in as `deploy`, copies the newest file and commits it. Each night is one commit.
-If the Droplet has nothing from the last 26 hours, that workflow fails and
-GitHub emails you. That repo's README covers the key and how to restore.
+Nothing alerts you if backups stop, so check the date of that repo's last
+commit now and then. That repo's README covers the key and how to restore.
 
 To install it on a rebuilt Droplet, after step 3:
 
