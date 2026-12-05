@@ -1,0 +1,105 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Never run two deploys at once, and never cancel one halfway through.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.lock -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Test
+        run: python -m pytest tests
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy to the Droplet
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+            "$USER@$HOST" bash -s -- "$SHA" <<'REMOTE'
+          set -euo pipefail
+          sha="$1"
+          cd /var/www/jakewang
+
+          old_lock="$(sha256sum requirements.lock | cut -d' ' -f1)"
+
+          git fetch --quiet origin main
+          # Fast-forward only: if someone edited files on the server, stop here
+          # instead of overwriting them.
+          git merge --ff-only "$sha"
+
+          new_lock="$(sha256sum requirements.lock | cut -d' ' -f1)"
+          if [ "$old_lock" != "$new_lock" ]; then
+            echo "requirements.lock changed; syncing the venv"
+            .venv/bin/pip install --quiet -r requirements.lock
+          else
+            echo "requirements.lock unchanged; skipping pip"
+          fi
+
+          sudo -n /usr/bin/systemctl restart jakewang
+          sleep 2
+          systemctl is-active --quiet jakewang
+          echo "Deployed $(git rev-parse --short HEAD)"
+          REMOTE
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS https://jakewang.dev/health; then
+              echo
+              exit 0
+            fi
+            echo "Attempt $i failed; retrying in 3s"
+            sleep 3
+          done
+          echo "Health check failed" >&2
+          exit 1
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
