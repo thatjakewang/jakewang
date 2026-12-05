@@ -1,0 +1,12 @@
+[Unit]
+Description=Back up jakewang_db (encrypted pg_dump)
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+# Files come out 640, group deploy (the directory is setgid deploy), so the
+# deploy user that GitHub Actions logs in as can read them and nothing else can.
+UMask=0027
+ExecStart=/usr/local/bin/jakewang-backup

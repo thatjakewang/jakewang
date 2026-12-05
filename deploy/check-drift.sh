@@ -18,6 +18,10 @@ files=(
   "systemd/jakewang.service                  /etc/systemd/system/jakewang.service"
   "systemd/jakewang.service.d/run-as.conf    /etc/systemd/system/jakewang.service.d/run-as.conf"
   "sudoers/jakewang-deploy                   /etc/sudoers.d/jakewang-deploy"
+  "backup/jakewang-backup                    /usr/local/bin/jakewang-backup"
+  "backup/jakewang-backup.service            /etc/systemd/system/jakewang-backup.service"
+  "backup/jakewang-backup.timer              /etc/systemd/system/jakewang-backup.timer"
+  "backup/recipient.txt                      /etc/jakewang-backup/recipient.txt"
 )
 
 live_paths=()

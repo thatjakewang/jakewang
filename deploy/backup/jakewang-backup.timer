@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly jakewang_db backup
+
+[Timer]
+# 02:00 in Taipei. The jakewang-backups repo collects it at 18:30 UTC.
+OnCalendar=*-*-* 18:00:00 UTC
+# Run at boot if the Droplet was off at 18:00.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

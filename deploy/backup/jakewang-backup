@@ -1,0 +1,27 @@
+#!/bin/sh
+# Nightly backup of jakewang_db, run as postgres by jakewang-backup.service.
+#
+# Dumps the database, checks that pg_restore can read the dump, encrypts it to
+# the age public key in /etc/jakewang-backup/recipient.txt, and keeps the last
+# KEEP_DAYS days of encrypted files. The plaintext dump never stays on disk:
+# only the private key, which is not on this server, can open these files.
+#
+# The jakewang-backups GitHub repo pulls the newest file every night.
+set -eu
+
+DIR=/var/backups/jakewang
+RECIPIENTS=/etc/jakewang-backup/recipient.txt
+KEEP_DAYS=14
+
+stamp="$(date -u +%Y%m%dT%H%MZ)"
+plain="$(mktemp "$DIR/.dump.XXXXXX")"
+trap 'rm -f "$plain"' EXIT
+
+pg_dump --format=custom jakewang_db > "$plain"
+pg_restore --list "$plain" > /dev/null   # a dump that cannot be listed is not a backup
+
+age --encrypt --recipients-file "$RECIPIENTS" \
+    --output "$DIR/jakewang_db-$stamp.dump.age" "$plain"
+
+find "$DIR" -name 'jakewang_db-*.dump.age' -mtime +"$KEEP_DAYS" -delete
+echo "wrote $DIR/jakewang_db-$stamp.dump.age"

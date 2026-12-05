@@ -10,6 +10,9 @@ truth for what is live; these are kept identical to it.
 | `systemd/jakewang.service` | `/etc/systemd/system/jakewang.service` |
 | `systemd/jakewang.service.d/run-as.conf` | `/etc/systemd/system/jakewang.service.d/run-as.conf` |
 | `sudoers/jakewang-deploy` | `/etc/sudoers.d/jakewang-deploy` |
+| `backup/jakewang-backup` | `/usr/local/bin/jakewang-backup` |
+| `backup/jakewang-backup.service`, `.timer` | `/etc/systemd/system/` |
+| `backup/recipient.txt` | `/etc/jakewang-backup/recipient.txt` |
 
 Nothing copies them automatically: the deploy workflow only updates the app.
 Change a file on the server and here in the same sitting, then check that the
@@ -28,8 +31,8 @@ about 30 seconds.
 - **TLS certificates.** certbot issues and renews them (`certbot.timer`); the
   nginx config only points at `/etc/letsencrypt/live/jakewang.dev/`.
 - **`.env`.** It holds the two secrets. See the main README.
-- **The data.** PostgreSQL runs on the same Droplet, and nothing backs it up
-  yet. Rebuilding the server from this folder gives you an empty database.
+- **The data.** PostgreSQL runs on the same Droplet. It is backed up every
+  night (see [Backups](#backups)). Restore the newest backup in step 2 below.
 
 ## Rebuilding the Droplet from scratch
 
@@ -40,17 +43,18 @@ PostgreSQL 16 and the system Python 3.12.
 
    ```bash
    apt update
-   apt install -y nginx postgresql python3-venv git certbot python3-certbot-nginx ufw
+   apt install -y nginx postgresql python3-venv git certbot python3-certbot-nginx ufw age
    ufw limit OpenSSH && ufw allow 'Nginx Full' && ufw enable
    ```
 
-2. **Database.** Create a role and a database, then load the schema (or a
-   backup, once one exists):
+2. **Database.** Create the role and the database the app's `DATABASE_URL`
+   names, then restore the newest backup (see the `jakewang-backups` repo's
+   README for decrypting it). Use `schema.sql` only to start empty:
 
    ```bash
-   sudo -u postgres createuser --pwprompt jakewang
-   sudo -u postgres createdb --owner jakewang jakewang
-   psql "postgresql://jakewang:<password>@127.0.0.1/jakewang" -f schema.sql
+   sudo -u postgres createuser --pwprompt jakewang_app
+   sudo -u postgres createdb --owner jakewang_app jakewang_db
+   sudo -u postgres pg_restore --no-owner --role=jakewang_app -d jakewang_db jakewang_db.dump
    ```
 
 3. **The deploy user**, which owns the code and can only restart the service:
@@ -124,3 +128,37 @@ PostgreSQL 16 and the system Python 3.12.
 
 9. **Check:** `curl -fsS https://jakewang.dev/health`, open `/mytesla/`, and
    run `deploy/check-drift.sh root@<new IP>`.
+
+## Backups
+
+Every night at 18:00 UTC (02:00 Taipei), `jakewang-backup.timer` runs
+`/usr/local/bin/jakewang-backup` as `postgres`. The script:
+
+1. dumps `jakewang_db` with `pg_dump --format=custom`;
+2. checks that `pg_restore --list` can read the dump;
+3. encrypts it with age to the public key in `recipient.txt`;
+4. keeps 14 days of `jakewang_db-<UTC time>.dump.age` in `/var/backups/jakewang`
+   (`postgres:deploy`, files 640).
+
+The plaintext dump is deleted as soon as it is encrypted. The private key is
+not on the Droplet, so neither the server nor GitHub can read these files.
+
+At 18:30 UTC the private `thatjakewang/jakewang-backups` repo's workflow logs
+in as `deploy`, copies the newest file and commits it. Each night is one commit.
+If the Droplet has nothing from the last 26 hours, that workflow fails and
+GitHub emails you. That repo's README covers the key and how to restore.
+
+To install it on a rebuilt Droplet, after step 3:
+
+```bash
+cd /var/www/jakewang/deploy/backup
+install -d -m 755 /etc/jakewang-backup
+install -m 644 recipient.txt /etc/jakewang-backup/
+install -m 755 jakewang-backup /usr/local/bin/
+install -m 644 jakewang-backup.service jakewang-backup.timer /etc/systemd/system/
+install -d -m 2750 -o postgres -g deploy /var/backups/jakewang
+systemctl daemon-reload && systemctl enable --now jakewang-backup.timer
+systemctl start jakewang-backup.service && ls -l /var/backups/jakewang
+```
+
+Run a backup by hand at any time with `systemctl start jakewang-backup.service`.

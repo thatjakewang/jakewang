@@ -198,6 +198,11 @@ The server's own config (nginx site, systemd unit, sudoers rule) is copied in
 scratch and `deploy/check-drift.sh`, which compares those copies with what is
 live.
 
+The database is backed up every night: an encrypted `pg_dump` on the Droplet,
+collected into the private `jakewang-backups` repo. See
+[deploy/README.md](deploy/README.md#backups) for how it works, and that repo's
+README for the key and for restoring.
+
 Two accounts on the Droplet, neither of them root:
 
 - **`www-data` runs the app.** Set by the drop-in
