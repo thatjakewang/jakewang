@@ -167,19 +167,12 @@ The two flags resolve for the Droplet, not for the machine you run it on.
 Without them, a lock compiled on a Mac leaves out `greenlet`, which SQLAlchemy
 needs only on Linux x86_64. The lock still installs fine on a Mac.
 
-Keeping them current is automated, but nothing merges by itself:
+Nothing upgrades or audits them automatically. To check the lock for known
+vulnerabilities by hand:
 
-- **Every Monday, `.github/workflows/deps.yml`** runs `pip-audit` on the lock
-  and fails (GitHub emails you) on any known vulnerability. It also runs
-  `.github/scripts/upgrade-deps.sh`, which moves every pin in
-  `requirements.txt` and `requirements-dev.txt` to the newest versions that
-  resolve together and recompiles the lock. If anything changed and the lint
-  and tests pass, it pushes the result to `deps/weekly-upgrade` and opens an
-  issue with a one-click link to open the pull request. You open it, CI runs
-  on it, and merging deploys. Run it any time from the Actions tab.
-- **Dependabot** (`.github/dependabot.yml`) opens PRs for new versions of the
-  GitHub Actions the workflows use. It cannot do the Python side, because it
-  does not read `requirements.lock`.
+```bash
+uvx pip-audit --no-deps --disable-pip -r requirements.lock
+```
 
 There is a small test suite, and GitHub Actions runs it together with the
 linter on every push and pull request (`.github/workflows/deploy.yml`). A push
