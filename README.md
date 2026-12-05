@@ -156,8 +156,9 @@ they pull in — and is what gets installed. Regenerate it after changing a pin:
 uv pip compile requirements.txt -o requirements.lock
 ```
 
-There is a small test suite and no CI: `git push` runs nothing. Run the tests,
-the linter and the app locally before deploying:
+There is a small test suite, and GitHub Actions runs it together with the
+linter on every push and pull request (`.github/workflows/deploy.yml`). A push
+to `main` that fails either one is not deployed. To run them locally first:
 
 ```bash
 pip install -r requirements-dev.txt   # pytest and ruff; local only, never on the server
@@ -181,23 +182,53 @@ cache-buster, so an edit reaches browsers on the next page load.
 
 ## Deployment
 
-The site lives at `/var/www/main-site`, served by uvicorn behind nginx and
+The site lives at `/var/www/jakewang`, served by uvicorn behind nginx and
 managed by systemd. uvicorn needs `--proxy-headers` (and
 `--forwarded-allow-ips`), or the rate limiter counts every request as coming
 from the proxy's IP.
 
+### Automatic (push to `main`)
+
+Deploying is `git push` to `main`. Once the lint and tests pass, the `deploy`
+job in `.github/workflows/deploy.yml` SSHes into the Droplet as root and:
+
+1. fetches and fast-forwards `/var/www/jakewang` to the pushed commit
+   (`git merge --ff-only`). If the server's checkout has local edits or has
+   diverged, it stops instead of overwriting them. Fix the server, then re-run;
+2. runs `pip install -r requirements.lock` only when the lock file changed;
+3. restarts the `jakewang` service and checks that it is active;
+4. curls `https://jakewang.dev/health`, retrying for about 30 seconds, and
+   fails the run if it never answers ok.
+
+Watch it with `gh run watch`. It can also be started by hand from the Actions
+tab (**Run workflow**), which redeploys the current `main`.
+
+It reads four repository secrets: `DEPLOY_HOST`, `DEPLOY_USER`,
+`DEPLOY_SSH_KEY` (a private key used for nothing else, whose public half is in
+root's `authorized_keys` on the Droplet) and `DEPLOY_KNOWN_HOSTS` (the output
+of `ssh-keyscan <host>`). An optional `DEPLOY_PORT` defaults to 22. If the
+Droplet is rebuilt or its host key changes, update `DEPLOY_KNOWN_HOSTS`, or
+every deploy fails at the SSH step.
+
+Schema migrations are **not** part of it. Run them by hand as described in
+[Database Schema & Migrations](#database-schema--migrations).
+
+### Manual
+
+The same steps by hand, for when Actions is unavailable:
+
 ```bash
-cd /var/www/main-site
+cd /var/www/jakewang
 git pull
 source .venv/bin/activate
 pip install -r requirements.lock   # only when the lock changed
-sudo systemctl restart main-site
+sudo systemctl restart jakewang
 ```
 
 Then verify, in this order:
 
 ```bash
-systemctl status main-site --no-pager
+systemctl status jakewang --no-pager
 curl -fsS https://jakewang.dev/health    # {"status":"ok","database":"ok"}
 ```
 
@@ -207,8 +238,8 @@ client-side fetch to inspect in the console, and the page is either right or
 visibly wrong. Finish by logging one record from Shortcuts, which is the only
 thing that writes.
 
-To roll back, check out the previous commit and restart; every commit is
-deployable on its own.
+To roll back, `git revert` the bad commit and push; the revert deploys like any
+other commit. Every commit is deployable on its own.
 
 What this deployment does **not** need:
 
@@ -249,7 +280,7 @@ directory that only exists while a script is pending. The workflow:
    `source .env` breaks on any line that is not exactly `KEY=value`:
 
    ```bash
-   cd /var/www/main-site
+   cd /var/www/jakewang
    source .venv/bin/activate
    export DATABASE_URL="$(python -c "from dotenv import dotenv_values; print(dotenv_values('.env')['DATABASE_URL'])")"
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/<script_name>.sql
