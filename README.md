@@ -187,10 +187,22 @@ managed by systemd. uvicorn needs `--proxy-headers` (and
 `--forwarded-allow-ips`), or the rate limiter counts every request as coming
 from the proxy's IP.
 
+Two accounts on the Droplet, neither of them root:
+
+- **`www-data` runs the app.** Set by the drop-in
+  `/etc/systemd/system/jakewang.service.d/run-as.conf` (`User=`/`Group=`). It can
+  read the code and `.env` but write none of it, so a bug in the app cannot
+  rewrite the app.
+- **`deploy` owns the code.** `/var/www/jakewang` (including `.git` and `.venv`)
+  belongs to it, `.env` is `deploy:www-data` mode 640, and its only sudo right
+  is `systemctl restart jakewang` (`/etc/sudoers.d/jakewang-deploy`). Do
+  `git pull` and `pip install` as `deploy`, never as root, or root-owned files
+  appear that the next automatic deploy cannot overwrite.
+
 ### Automatic (push to `main`)
 
 Deploying is `git push` to `main`. Once the lint and tests pass, the `deploy`
-job in `.github/workflows/deploy.yml` SSHes into the Droplet as root and:
+job in `.github/workflows/deploy.yml` SSHes into the Droplet as `deploy` and:
 
 1. fetches and fast-forwards `/var/www/jakewang` to the pushed commit
    (`git merge --ff-only`). If the server's checkout has local edits or has
@@ -205,7 +217,7 @@ tab (**Run workflow**), which redeploys the current `main`.
 
 It reads four repository secrets: `DEPLOY_HOST`, `DEPLOY_USER`,
 `DEPLOY_SSH_KEY` (a private key used for nothing else, whose public half is in
-root's `authorized_keys` on the Droplet) and `DEPLOY_KNOWN_HOSTS` (the output
+`/home/deploy/.ssh/authorized_keys` on the Droplet) and `DEPLOY_KNOWN_HOSTS` (the output
 of `ssh-keyscan <host>`). An optional `DEPLOY_PORT` defaults to 22. If the
 Droplet is rebuilt or its host key changes, update `DEPLOY_KNOWN_HOSTS`, or
 every deploy fails at the SSH step.
@@ -215,9 +227,11 @@ Schema migrations are **not** part of it. Run them by hand as described in
 
 ### Manual
 
-The same steps by hand, for when Actions is unavailable:
+The same steps by hand, for when Actions is unavailable. Log in as root, then
+switch to `deploy` first:
 
 ```bash
+sudo -iu deploy
 cd /var/www/jakewang
 git pull
 source .venv/bin/activate
