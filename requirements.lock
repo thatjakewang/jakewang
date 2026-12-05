@@ -28,8 +28,10 @@ markupsafe==3.0.3
     # via jinja2
 packaging==26.2
     # via limits
-psycopg2-binary==2.9.12
+psycopg==3.3.9
     # via -r requirements.txt
+psycopg-binary==3.3.9
+    # via psycopg
 pydantic==2.13.4
     # via
     #   fastapi
@@ -57,6 +59,7 @@ typing-extensions==4.16.0
     #   anyio
     #   fastapi
     #   limits
+    #   psycopg
     #   pydantic
     #   pydantic-core
     #   sqlalchemy

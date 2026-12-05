@@ -27,9 +27,11 @@ for line in open(resolved):
         latest[norm(name)] = version
 out = []
 for line in open(path):
-    m = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)(.*)$", line.rstrip("\n"))
+    # name, optional [extras], ==version, rest of line
+    m = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(\[[^\]]*\])?==(\S+)(.*)$", line.rstrip("\n"))
     if m and norm(m.group(1)) in latest:
-        line = f"{m.group(1)}=={latest[norm(m.group(1))]}{m.group(3)}\n"
+        name, extras, rest = m.group(1), m.group(2) or "", m.group(4)
+        line = f"{name}{extras}=={latest[norm(name)]}{rest}\n"
     out.append(line)
 open(path, "w").writelines(out)
 PY

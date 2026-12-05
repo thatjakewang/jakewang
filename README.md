@@ -15,7 +15,7 @@ lets AI search (OAI-SearchBot, PerplexityBot) in, and points to the sitemap.
 
 - **FastAPI** — web framework (pages *and* API)
 - **Jinja2** — server-rendered page shells
-- **PostgreSQL** + **SQLAlchemy** — storage
+- **PostgreSQL** + **SQLAlchemy** (driver: **psycopg 3**) — storage
 - **uvicorn** — ASGI server
 - **python-frontmatter** + **Markdown** + **Pygments** — the articles
 
