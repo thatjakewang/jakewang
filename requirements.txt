@@ -1,6 +1,8 @@
 # The packages this app chose. The fully pinned set (these plus every
 # sub-dependency) lives in requirements.lock — install that one everywhere.
-# Regenerate it with:  uv pip compile requirements.txt -o requirements.lock
+# Regenerate it with (resolves for the Droplet: Linux x86_64, Python 3.12):
+#   uv pip compile requirements.txt -o requirements.lock \
+#       --python-version 3.12 --python-platform x86_64-unknown-linux-gnu
 fastapi==0.136.1
 uvicorn==0.46.0
 SQLAlchemy==2.0.49

@@ -159,8 +159,13 @@ chose; `requirements.lock` is the fully pinned set — those ten plus everything
 they pull in — and is what gets installed. Regenerate it after changing a pin:
 
 ```bash
-uv pip compile requirements.txt -o requirements.lock
+uv pip compile requirements.txt -o requirements.lock \
+    --python-version 3.12 --python-platform x86_64-unknown-linux-gnu
 ```
+
+The two flags resolve for the Droplet, not for the machine you run it on.
+Without them, a lock compiled on a Mac leaves out `greenlet`, which SQLAlchemy
+needs only on Linux x86_64. The lock still installs fine on a Mac.
 
 There is a small test suite, and GitHub Actions runs it together with the
 linter on every push and pull request (`.github/workflows/deploy.yml`). A push
@@ -282,13 +287,20 @@ One thing to watch: **`pip install` never removes anything.** When a dependency
 leaves `requirements.lock`, the old package stays in the venv, and the
 environment quietly drifts from the file that is supposed to describe it:
 
+uv is not installed on the Droplet. To see what has drifted, and remove it as
+`deploy`:
+
 ```bash
-uv pip sync requirements.lock      # or: pip uninstall <package>
+cd /var/www/jakewang
+comm -23 <(.venv/bin/pip freeze | sort) <(grep -E '^[A-Za-z]' requirements.lock | sort)
+.venv/bin/pip uninstall -y <package> ...
+.venv/bin/pip check                  # must say "No broken requirements found"
+sudo systemctl restart jakewang
 ```
 
-`itsdangerous` and `python-multipart` left with the browser login and are the
-most recent case — harmless if they linger, but the venv no longer matches the
-lock until they go.
+The venv was last brought back in line on 2026-12-05. That removed ten
+leftovers (Flask, gunicorn, psycopg 3 and their dependencies) and showed that
+the lock itself was missing `greenlet`, hence the platform flags above.
 
 ## Database Schema & Migrations
 
