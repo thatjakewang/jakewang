@@ -137,11 +137,17 @@ an open write API. `APP_TIMEZONE` and `SITE_URL` fall back to the values above.
 ## Setup & Run
 
 ```bash
-python -m venv .venv          # Python version pinned in .python-version (3.14)
+uv venv --seed -p 3.12 .venv  # or: python3.12 -m venv .venv (--seed adds pip)
 source .venv/bin/activate
 pip install -r requirements.lock   # fully pinned; use requirements.txt for top-level only
 uvicorn app.main:app --reload
 ```
+
+Python is **3.12**, because that is what the Droplet runs (Ubuntu 24.04's
+system Python). `.python-version`, ruff's `target-version` and the CI job all
+follow it. Code that needs a newer Python would pass on a newer local
+interpreter and then fail in production, so move all of them, and the server,
+together.
 
 The site is then at **http://localhost:8000** and the API under `/api/`.
 

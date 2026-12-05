@@ -1,6 +1,6 @@
 # Lint settings (ruff check .). ruff is a dev dependency, see requirements-dev.txt.
 line-length = 100
-target-version = "py314"
+target-version = "py312"  # what the Droplet runs (Ubuntu 24.04 system Python); keep in step with .python-version
 
 [lint]
 # pycodestyle, pyflakes, import order, likely bugs, outdated syntax.
