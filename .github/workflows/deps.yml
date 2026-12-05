@@ -1,0 +1,112 @@
+name: Dependencies
+
+# Weekly, and on demand:
+#  - audit: fails (and GitHub emails you) if a pinned package has a known
+#    vulnerability.
+#  - upgrade: moves every pin to the newest versions that resolve together,
+#    runs the lint and tests on them, pushes them to the deps/weekly-upgrade
+#    branch, and opens (or refreshes) an issue with a one-click link to open
+#    the pull request. You open the PR yourself, so CI runs on it as usual, and
+#    merging it deploys like any other push to main. (Letting Actions open the
+#    PR would need the repo setting that also lets Actions approve PRs. That
+#    setting stays off.)
+#
+# Dependabot handles the GitHub Actions versions (.github/dependabot.yml). It
+# cannot do the Python side: it does not read requirements.lock.
+on:
+  schedule:
+    - cron: "0 1 * * 1"   # Mondays 09:00 Taipei
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: pip-audit
+        run: uvx pip-audit --no-deps --disable-pip -r requirements.lock
+
+  upgrade:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      BRANCH: deps/weekly-upgrade
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Upgrade pins and recompile the lock
+        run: .github/scripts/upgrade-deps.sh
+
+      - name: Anything new?
+        id: diff
+        run: |
+          if git diff --quiet; then
+            echo "Everything is already at the newest versions"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            {
+              echo 'summary<<EOF'
+              git diff -U0 requirements.txt requirements-dev.txt requirements.lock \
+                | grep -E '^[-+][A-Za-z]' | sort -k1.2 | sed 's/^/    /'
+              echo 'EOF'
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Lint and test the upgraded set
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          pip install -r requirements.lock -r requirements-dev.txt
+          ruff check .
+          python -m pytest tests
+
+      - name: Push the branch and open or update the issue
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.diff.outputs.summary }}
+          TITLE: Python dependency upgrades are ready
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -qam "Upgrade Python dependencies"
+          git push -qf origin "$BRANCH"
+
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          body=$(cat <<BODY
+          The weekly run upgraded these pins and pushed them to \`$BRANCH\`.
+          **Lint and the test suite passed on them** (Python 3.12) in
+          [this run]($repo_url/actions/runs/$GITHUB_RUN_ID).
+
+          **[Open the pull request]($repo_url/compare/main...$BRANCH?expand=1)**.
+          CI runs on it, and merging it deploys. Skim the changelogs of any major or
+          minor jump first, and open /mytesla/ after the deploy. Close this issue
+          once it is merged, or if you decide to skip this round.
+
+          \`\`\`diff
+          $SUMMARY
+          \`\`\`
+          BODY
+          )
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+            gh issue comment "$number" --body "Refreshed with this week's versions."
+            echo "Updated issue #$number"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
