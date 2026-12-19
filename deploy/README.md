@@ -19,10 +19,16 @@ Change a file on the server and here in the same sitting, then check that the
 two still agree:
 
 ```bash
-deploy/check-drift.sh        # read-only; prints a diff and exits 1 on any difference
+deploy/check-drift.sh          # read-only; prints a diff and exits 1 on any difference
+deploy/check-drift.sh --sudo   # also checks the sudoers rule (asks for your sudo password)
 ```
 
-It opens a single SSH connection on purpose. The Droplet's firewall
+Root cannot log in over SSH, so the script logs in as `jake` by default
+(pass another `user@host` to change that). The sudoers rule is readable by
+root only, so it is skipped unless you pass `--sudo`, which opens a second,
+interactive connection and compares its SHA-256 hash.
+
+It opens at most two SSH connections on purpose. The Droplet's firewall
 rate-limits new SSH connections, and a burst of them locks you out for
 about 30 seconds.
 
@@ -127,7 +133,7 @@ PostgreSQL 16 and the system Python 3.12.
    the Actions tab to check that a deploy goes through end to end.
 
 9. **Check:** `curl -fsS https://jakewang.dev/health`, open `/mytesla/`, and
-   run `deploy/check-drift.sh root@<new IP>`.
+   run `deploy/check-drift.sh --sudo <user>@<new IP>`.
 
 ## Backups
 
