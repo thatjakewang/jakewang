@@ -358,3 +358,11 @@ def test_large_responses_are_compressed_on_request():
     response = request("GET", "/", {"accept-encoding": "gzip"})
     assert response.headers["content-encoding"] == "gzip"
     assert response.body[:2] == b"\x1f\x8b"
+
+
+def test_the_preloaded_font_is_the_one_the_stylesheet_uses():
+    name = "fonts/nunito-v32-latin.woff2"
+    assert f'href="/static/{name}"' in request("GET", "/").body.decode()
+    assert f'url("../{name}")' in request("GET", "/static/css/style.css").body.decode()
+    font = request("GET", f"/static/{name}")
+    assert (font.status, font.body[:4]) == (200, b"wOF2")

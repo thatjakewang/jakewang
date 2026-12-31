@@ -60,6 +60,8 @@
 
     <link rel="icon" type="image/svg+xml" href="{{ static_url('images/favicon/favicon.svg') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ static_url('images/favicon/apple-touch-icon.png') }}">
+    {# No ?v= here: the URL has to match the one in style.css. #}
+    <link rel="preload" href="/static/fonts/nunito-v32-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ static_url('css/style.css') }}">
     <script src="{{ static_url('js/nav.js') }}" defer></script>
     {% block extra_head %}{% endblock %}
