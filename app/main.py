@@ -101,7 +101,7 @@ STATIC_CACHE_MAX_AGE = int(timedelta(days=365).total_seconds())
 
 # Status codes that get the HTML error page, and the line it shows. Anything
 # not listed here stays JSON, whatever the client is.
-ERROR_PAGES = {404: "Page Not Found", 500: "Internal Server Error"}
+ERROR_PAGES = {404: "Page Not Found", 410: "Page Removed", 500: "Internal Server Error"}
 
 
 # Everything the pages load is same-origin: three scripts, one stylesheet, the
@@ -173,7 +173,7 @@ async def add_response_headers(request: Request, call_next):
     response = await call_next(request)
     set_security_headers(response)
 
-    # Starlette redirects /kintone to /kintone/ with a temporary 307. The
+    # Starlette redirects /mytesla to /mytesla/ with a temporary 307. The
     # slashed URL is the permanent address, so say so: search engines then
     # move the link's weight to it instead of keeping both.
     if (
@@ -357,8 +357,7 @@ def home(request: Request):
         context={
             "meta_title": "Jake Wang",
             "meta_description": (
-                "Posts by Jake Wang, a data analyst: how-to guides on "
-                "customizing Kintone with JavaScript, and other notes."
+                "Jake Wang, a data analyst. Notes on what I build and learn."
             ),
             "indexable": True,
             "heading": "Jake Wang",
@@ -399,6 +398,14 @@ def tesla_dashboard(request: Request, db: Session = Depends(get_db)):
             **tesla.get_dashboard(db),
         },
     )
+
+
+@app.get("/kintone")
+@app.get("/kintone/{path:path}")
+def removed_kintone_guides(path: str = ""):
+    """The Kintone guides, removed for good. 410 rather than 404 tells search
+    engines the pages are not coming back, so they drop them sooner."""
+    raise StarletteHTTPException(status_code=410)
 
 
 # Tesla cost tracking (protected writes for charging, car expenses, odometer)

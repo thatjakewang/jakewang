@@ -88,8 +88,6 @@ def test_only_the_home_page_and_articles_are_indexable():
     assert home.headers["x-robots-tag"] == "all"
     assert b'<meta name="robots"' not in home.body
     assert f'<link rel="canonical" href="{absolute_url("/")}">'.encode() in home.body
-    assert request("GET", "/kintone/").headers["x-robots-tag"] == "all"
-    assert request("GET", "/kintone/nope/").headers["x-robots-tag"] == "noindex, nofollow"
 
 
 def test_pages_default_to_light_and_load_the_theme_script_first():
@@ -107,10 +105,8 @@ def test_pages_default_to_light_and_load_the_theme_script_first():
 def test_home_lists_every_article_newest_first():
     body = request("GET", "/").body.decode()
     positions = [body.index(f'href="{post.url}"') for post in posts.get_posts()]
-    assert positions and positions == sorted(positions)
-    # The category pages list their articles the same way.
+    assert positions == sorted(positions)
     assert 'class="post-list"' in body
-    assert 'class="post-list"' in request("GET", "/kintone/").body.decode()
 
 
 def test_the_about_page_is_unlisted():
@@ -154,14 +150,41 @@ def test_head_on_a_route_without_get_is_still_405():
 
 
 def test_missing_trailing_slash_redirects_permanently():
-    response = request("GET", "/kintone")
+    response = request("GET", "/mytesla")
     assert response.status == 308
-    assert urlsplit(response.headers["location"]).path == "/kintone/"
+    assert urlsplit(response.headers["location"]).path == "/mytesla/"
 
 
-def test_kintone_articles_show_the_category_image_under_the_title():
-    post = next(p for p in posts.get_posts() if p.category == "kintone")
-    body = request("GET", post.url).body.decode()
+@pytest.mark.parametrize("path", [
+    "/kintone", "/kintone/", "/kintone/kintone-lock-fields-by-status/",
+])
+def test_removed_kintone_guides_are_410_and_unlinked(path):
+    response = request("GET", path)
+    assert response.status == 410
+    assert response.headers["x-robots-tag"] == "noindex, nofollow"
+    assert b"Page Removed" in response.body
+    assert b"/kintone" not in request("GET", "/").body
+    assert b"/kintone" not in request("GET", "/sitemap.xml").body
+
+
+def test_a_category_serves_its_list_and_articles(tmp_path, monkeypatch):
+    """No category is configured now, so check the article pages with one."""
+    category = posts.Category(label="Notes", image="images/share.png", image_alt="Banner")
+    monkeypatch.setattr(posts, "CATEGORIES", {"notes": category})
+    monkeypatch.setattr(posts, "POSTS_DIR", tmp_path)
+    (tmp_path / "hello.md").write_text(
+        "---\ntitle: Hello\ndate: 2026-11-04\ncategory: notes\n---\n\nHi.\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(app.router, "routes", list(app.router.routes))
+    posts.register_routes(app)
+
+    listing = request("GET", "/notes/")
+    assert listing.headers["x-robots-tag"] == "all"
+    assert 'href="/notes/hello/"' in listing.body.decode()
+    assert request("GET", "/notes/nope/").headers["x-robots-tag"] == "noindex, nofollow"
+    article = request("GET", "/notes/hello/")
+    assert article.headers["x-robots-tag"] == "all"
+    body = article.body.decode()
     image = body.index('<img class="post-image" src="/static/images/share.png')
     assert body.index("<h1>") < image < body.index('<div class="post-content">')
 
@@ -239,17 +262,17 @@ def test_robots_txt_blocks_ai_training_crawlers_but_not_search():
 
 def test_sitemap_lists_the_indexable_pages_with_escaped_urls(monkeypatch):
     monkeypatch.setattr(posts, "sitemap_entries", lambda: [
-        ("/kintone/", date(2026, 11, 10)),
-        ("/kintone/a&b/", date(2026, 11, 4)),
+        ("/notes/", date(2026, 11, 10)),
+        ("/notes/a&b/", date(2026, 11, 4)),
     ])
     response = request("GET", "/sitemap.xml")
     assert response.status == 200
     assert response.headers["content-type"] == "application/xml"
     xml = response.body.decode()
     assert f"<url><loc>{absolute_url('/')}</loc></url>" in xml
-    assert (f"<url><loc>{absolute_url('/kintone/')}</loc>"
+    assert (f"<url><loc>{absolute_url('/notes/')}</loc>"
             "<lastmod>2026-11-10</lastmod></url>") in xml
-    assert "/kintone/a&amp;b/</loc><lastmod>2026-11-04</lastmod>" in xml
+    assert "/notes/a&amp;b/</loc><lastmod>2026-11-04</lastmod>" in xml
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])

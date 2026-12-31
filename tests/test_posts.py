@@ -3,8 +3,16 @@ from datetime import date
 
 import pytest
 
+from app import posts
 from app.posts import _read_post, related_posts
 from app.templating import NO_DATA, money, number
+
+
+@pytest.fixture(autouse=True)
+def notes_category(monkeypatch):
+    """The site has no category configured now, so give the parser one."""
+    monkeypatch.setattr(posts, "CATEGORIES", {"notes": posts.Category(label="Notes")})
+    _read_post.cache_clear()
 
 
 def read(tmp_path, front_matter, body="Hello.", name="my-post.md"):
@@ -14,13 +22,13 @@ def read(tmp_path, front_matter, body="Hello.", name="my-post.md"):
     return _read_post(path, stat.st_mtime_ns, stat.st_size)
 
 
-VALID = "title: A Post\ndate: 2026-11-04\ncategory: kintone"
+VALID = "title: A Post\ndate: 2026-11-04\ncategory: notes"
 
 
 def test_valid_post_uses_the_filename_as_slug(tmp_path):
     post = read(tmp_path, VALID, name="My Post.md")
     assert (post.title, post.date, post.slug) == ("A Post", date(2026, 11, 4), "my-post")
-    assert post.url == "/kintone/my-post/"
+    assert post.url == "/notes/my-post/"
     assert not post.has_title
 
 
@@ -62,10 +70,10 @@ def test_updated_defaults_to_the_publish_date(tmp_path):
 
 def test_related_posts_prefer_shared_tags_and_skip_linked_ones(tmp_path):
     def make(slug, tags, day, body="Hello."):
-        front = f"title: {slug}\ndate: 2026-11-{day:02d}\ncategory: kintone\ntags: [{tags}]"
+        front = f"title: {slug}\ndate: 2026-11-{day:02d}\ncategory: notes\ntags: [{tags}]"
         return read(tmp_path, front, body=body, name=f"{slug}.md")
 
-    post = make("post", "Forms, CSS", 1, body="See [linked](/kintone/linked/).")
+    post = make("post", "Forms, CSS", 1, body="See [linked](/notes/linked/).")
     others = [make("linked", "Forms, CSS", 2), make("one-tag", "Forms", 3),
               make("two-tags", "CSS, Forms", 4), make("newest", "Other", 9),
               make("older", "Other", 5)]
@@ -78,10 +86,10 @@ def test_body_h1_is_detected(tmp_path):
 
 
 @pytest.mark.parametrize("front_matter", [
-    "date: 2026-11-04\ncategory: kintone",                      # no title
+    "date: 2026-11-04\ncategory: notes",                      # no title
     "title: A Post\ndate: 2026-11-04\ncategory: nope",          # unknown category
-    "title: A Post\ndate: someday\ncategory: kintone",          # bad date
-    "title: A Post\ncategory: kintone",                         # no date
+    "title: A Post\ndate: someday\ncategory: notes",          # bad date
+    "title: A Post\ncategory: notes",                         # no date
     VALID + "\nslug: Not A Slug!",
     VALID + "\nupdated: 2026-11-01",                            # before the publish date
     VALID + "\ntags: JavaScript",                               # not a list

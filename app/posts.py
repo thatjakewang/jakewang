@@ -26,7 +26,6 @@ from yaml import YAMLError
 
 from app.templating import (
     BASE_DIR,
-    SHARE_IMAGE,
     absolute_url,
     share_image_url,
     static_url,
@@ -51,16 +50,9 @@ class Category:
     image_alt: str = ""
 
 
-CATEGORIES = {
-    "kintone": Category(
-        label="Kintone",
-        heading="Kintone JavaScript Customization Guides",
-        description="Short how-to posts on customizing Kintone apps with JavaScript and CSS.",
-        # The site-wide share image, which is the Kintone banner.
-        image=SHARE_IMAGE,
-        image_alt="Kintone JavaScript Customization Guides by Jake Wang",
-    ),
-}
+# Empty for now: the Kintone guides were removed (see the 410 route in
+# app/main.py). An article needs its category declared here to be published.
+CATEGORIES: dict[str, Category] = {}
 # Search results show roughly this many characters of a meta description.
 DESCRIPTION_LIMIT = 160
 # The articles and the home page (app/main.py) are the parts of the site meant

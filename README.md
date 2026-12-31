@@ -2,12 +2,12 @@
 
 Personal project site and its backend, served as one app from one origin: the
 home page at `/`, the Tesla dashboard at `/mytesla/` (rendered server-side from
-the database), and Markdown articles under `/kintone/`. The only API is
+the database), and Markdown articles (none at the moment). The only API is
 `/api/tesla/*`, and it is write-only — iPhone Shortcuts log records there with
 an API key.
 
 Mostly not a traffic-facing site: there is no analytics. Every response is
-`noindex` except the home page and the articles under `/kintone/`, which
+`noindex` except the home page and the articles, which
 search engines may index; `/sitemap.xml` lists them. `/robots.txt` turns the AI training crawlers away,
 lets AI search (OAI-SearchBot, PerplexityBot) in, and points to the sitemap.
 
@@ -50,7 +50,7 @@ app/
   utils.py         # row serialization, response envelope, date helpers
   tesla.py         # the writes and their undo, and the queries behind the dashboard
   posts.py         # Markdown articles: parsing, validation, category routes
-posts/             # the articles, one folder per category (posts/kintone/*.md)
+posts/             # the articles, one folder per category (posts/<category>/*.md)
 templates/         # Jinja page shells (base, about, dashboard, article list + page, error) and shared macros
 static/            # The JS/CSS the browser gets, plus favicons and article images — no build step
 tests/             # pytest: period maths, write rules, article parsing, response headers and error pages
@@ -98,10 +98,10 @@ paragraph, up to 160 characters.
 site-wide share image in that article's link preview, and `image_alt` describes
 it. To replace an image, use a new file name — the old one is cached for a year.
 A category can name a default image in `CATEGORIES`, shown on each of its
-articles that sets none; every Kintone article shows the share image this way.
+articles that sets none.
 `updated` is the date of the last revision: it is shown beside the publish
 date and feeds the sitemap's `lastmod` and the JSON-LD `dateModified`. Categories
-are declared in `CATEGORIES` in `app/posts.py` (currently just `kintone`), and
+are declared in `CATEGORIES` in `app/posts.py` (currently none), and
 each gets a list page and one page per article. Under each article is a
 "Related posts" list: up to three others in the category that the body doesn't
 already link to, those sharing the most tags first, then the newest. A file that fails validation is
@@ -115,8 +115,8 @@ Article pages also carry schema.org JSON-LD (`BlogPosting` and
 `BreadcrumbList`), and indexable pages carry Open Graph tags for link
 previews, using one share image (`static/images/share.png`, drawn from
 `share.svg` beside it) unless an article sets an `image` of its own. Every page has the Google Search Console verification tag.
-Everything else, including a 404 under `/kintone/`, keeps the site-wide
-`noindex, nofollow`. Canonical links and the sitemap
+Everything else keeps the site-wide `noindex, nofollow`. The Kintone guides that
+used to be under `/kintone/` answer 410 Gone, so search engines drop them. Canonical links and the sitemap
 are built from `SITE_URL`, never from the request's hostname.
 
 ## Environment Variables
@@ -472,8 +472,7 @@ writes it is not retry-safe — calling it twice deletes two records.
 | `/` | Home — every article from every category, newest first |
 | `/about/` | About and résumé — unlisted: nothing links to it, and it is `noindex` and absent from the sitemap. Edit the `{% set %}` blocks at the top of `templates/about.html` |
 | `/mytesla/` | Tesla cost dashboard, server-rendered |
-| `/kintone/` | Kintone articles, newest first |
-| `/kintone/<slug>/` | One article |
+| `/kintone/…` | 410 Gone: the removed Kintone guides |
 
 ## Caching
 

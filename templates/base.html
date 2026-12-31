@@ -46,7 +46,7 @@
     <meta property="og:image" content="{{ share_image_url() }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Kintone JavaScript Customization Guides by Jake Wang">
+    <meta property="og:image:alt" content="Jake Wang">
     {% endif %}
     <meta name="twitter:card" content="summary_large_image">
     {% else %}
@@ -84,7 +84,7 @@
 
             <div class="site-header-panel" id="site-nav-panel">
                 <nav class="site-nav" aria-label="Main">
-                    {% for href, label in [("/kintone/", "Kintone"), ("/mytesla/", "MyTesla")] %}
+                    {% for href, label in [("/mytesla/", "MyTesla")] %}
                     <a href="{{ href }}"
                        class="nav-link{% if request.url.path.startswith(href) %} is-active{% endif %}">{{ label }}</a>
                     {% endfor %}
