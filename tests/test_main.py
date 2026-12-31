@@ -63,6 +63,54 @@ class FakeDb:
         pass
 
 
+def sample_dashboard():
+    """What tesla.get_dashboard() returns, with made-up numbers."""
+    def month(year, number, charging, other):
+        return {"label": f"{number}月", "name": f"{year} 年 {number} 月", "year": year,
+                "charging_cost": charging, "non_charging_cost": other, "total": charging + other}
+
+    def period(**values):
+        return {"start_date": "2026-12-01", "end_date": "2026-12-31", "is_partial": False,
+                "total_cost": 996.0, "km_driven": 769, "measured_from": "2026-11-28",
+                "measured_to": "2026-12-26", "energy_cost_per_km": 1.04,
+                "total_cost_per_km": 1.3, "kwh_per_100km": 15.2, **values}
+
+    no_span = dict.fromkeys(("km_driven", "measured_from", "measured_to", "energy_cost_per_km",
+                             "total_cost_per_km", "kwh_per_100km"))
+    ticks = [{"value": v, "label": label} for v, label in ((0, "0"), (1000, "1K"), (2000, "2K"))]
+    axis = {"ticks": ticks, "max": 2000}
+    return {
+        "stats": {"total_cost": 179392.0, "charging_cost": 33818.0, "non_charging_cost": 145574.0,
+                  "avg_price_per_kwh": 7.09, "odometer_km": 28799, "cost_per_km": 6.23,
+                  "charging_cost_per_km": 1.17, "non_charging_cost_per_km": 5.05},
+        "data_coverage": {"charging_start_date": "2024-12-28", "expenses_start_date": "2024-12-28",
+                          "odometer_start_date": None, "last_updated": "2026-12-26"},
+        "period_summary": {
+            "current_month": period(is_partial=True, cost_per_km_change_pct=-96.7),
+            "trailing_90_days": period(),
+            "trailing_365_days": period(**no_span),
+        },
+        "monthly_costs": {
+            "months": [month(2026, n, 100.0 * n, 199.0) for n in range(1, 13)],
+            "axis": axis, "charging_axis": axis,
+        },
+        "charging_providers": [
+            {"provider": "TESLA", "avg_price_per_kwh": 7.89, "paid_avg_price_per_kwh": 8.14,
+             "free_kwh": 35.0, "free_sessions": 2},
+            {"provider": "Evalue", "avg_price_per_kwh": 0.0, "paid_avg_price_per_kwh": None,
+             "free_kwh": 72.07, "free_sessions": 4},
+        ],
+        "recent_charging": [
+            {"charge_date": "2026-12-21", "provider": "Evalue", "amount": 54, "kwh": 6.81},
+            {"charge_date": "2026-12-20", "provider": "TESLA", "amount": 175, "kwh": 25.0},
+        ],
+        "recent_expenses": [
+            {"date": "2026-10-05", "item": "Toll", "amount": 400},
+            {"date": "2026-09-01", "item": "Dash cam", "amount": 3000},
+        ],
+    }
+
+
 @pytest.fixture
 def use_db():
     def install(db):
@@ -207,6 +255,19 @@ def test_status_codes_without_an_error_page_stay_json():
     assert response.status == 405
     assert json.loads(response.body) == {"detail": "Method Not Allowed"}
     assert response.headers["allow"] == "GET"
+
+
+def test_dashboard_is_in_chinese_but_keeps_provider_names(use_db, monkeypatch):
+    monkeypatch.setattr("app.main.tesla.get_dashboard", lambda db: sample_dashboard())
+    use_db(FakeDb())
+    response = request("GET", "/mytesla/")
+    assert response.status == 200
+    body = response.body.decode()
+    assert '<html lang="zh-Hant-TW">' in body
+    assert "<td>TESLA</td>" in body and "<td>Evalue</td>" in body
+    # Known expense items are translated; any other is shown as recorded.
+    assert "<td>通行費</td>" in body and "<td>Dash cam</td>" in body
+    assert "資料不足" in body and "無付費紀錄" in body
 
 
 def test_unhandled_error_on_a_page_is_a_generic_html_500(use_db):

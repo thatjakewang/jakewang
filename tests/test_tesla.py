@@ -170,7 +170,7 @@ def test_monthly_costs_fill_empty_months_and_skip_future_ones(monkeypatch):
         "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11",
     ]
     latest = months[-1]
-    assert (latest["label"], latest["name"]) == ("Nov", "November 2026")
+    assert (latest["label"], latest["name"]) == ("11月", "2026 年 11 月")
     assert (latest["charging_cost"], latest["non_charging_cost"], latest["total"]) == (
         760, 300, 1060,
     )

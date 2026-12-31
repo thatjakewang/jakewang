@@ -3,7 +3,10 @@
    Every number below comes from get_dashboard(), resolved in one DB session
    before this template runs. The page's own script, static/js/tesla.js, only
    chooses what is shown: the Period Performance panels and both chart views
-   are already in the HTML. #}
+   are already in the HTML.
+
+   The page is in Traditional Chinese (page_lang, set by the view). Charging
+   providers keep their own names, as recorded. #}
 {% extends 'base.html' %}
 
 {# KPI card grid: cards is a list of (label, value, meta) triples. Local to
@@ -20,8 +23,14 @@
 </div>
 {% endmacro %}
 
-{# Row count under a table heading: "1 latest charge", "3 latest charges". #}
-{% macro latest_count(rows, noun) %}{{ rows | length }} latest {{ noun }}{{ "" if rows | length == 1 else "s" }}{% endmacro %}
+{# Expense items are logged in English by the iPhone Shortcut. One that isn't
+   listed here is shown as it was recorded. #}
+{% set expense_names = {
+    "Insurance": "保險",
+    "Maintenance": "保養維修",
+    "Subscription": "訂閱服務",
+    "Toll": "通行費",
+} %}
 
 {# One view of the Monthly Cost chart: gridlines, a column per month, the hover
    readout and the month labels. `stacked` draws charging and other costs on
@@ -38,10 +47,10 @@
         {% set value = month.total if stacked else month.charging_cost %}
         <button type="button" class="cost-column"
                 {% if stacked %}
-                aria-label="{{ month.name }}: charging {{ month.charging_cost | money }}, other costs {{ month.non_charging_cost | money }}, total {{ month.total | money }}"
+                aria-label="{{ month.name }}：充電 {{ month.charging_cost | money }}，其他費用 {{ month.non_charging_cost | money }}，合計 {{ month.total | money }}"
                 data-other="{{ month.non_charging_cost | money }}" data-total="{{ month.total | money }}"
                 {% else %}
-                aria-label="{{ month.name }}: charging {{ month.charging_cost | money }}"
+                aria-label="{{ month.name }}：充電 {{ month.charging_cost | money }}"
                 {% endif %}
                 data-month="{{ month.name }}" data-charging="{{ month.charging_cost | money }}">
             {% if value %}
@@ -55,54 +64,54 @@
     </div>
     <div class="cost-tooltip" aria-hidden="true" hidden>
         <div class="cost-tooltip-month" data-readout="month"></div>
-        <div><span class="cost-key cost-charging"></span><strong data-readout="charging"></strong> Charging</div>
+        <div><span class="cost-key cost-charging"></span><strong data-readout="charging"></strong> 充電</div>
         {% if stacked %}
-        <div><span class="cost-key cost-other"></span><strong data-readout="other"></strong> Other costs</div>
-        <div class="cost-tooltip-total"><strong data-readout="total"></strong> Total</div>
+        <div><span class="cost-key cost-other"></span><strong data-readout="other"></strong> 其他費用</div>
+        <div class="cost-tooltip-total"><strong data-readout="total"></strong> 合計</div>
         {% endif %}
     </div>
 </div>
 <div class="cost-months" aria-hidden="true">
     {% for month in months %}
-    {# The .cost-wide parts drop out on narrow screens: "Dec 2025" becomes "D 25". #}
-    <span>{{ month.label[0] }}<span class="cost-wide">{{ month.label[1:] }}</span>
-        {%- if loop.first or month.label == "Jan" %}<small><span class="cost-wide">{{ (month.year | string)[:2] }}</span>{{ (month.year | string)[2:] }}</small>{% endif %}</span>
+    {# The .cost-wide parts drop out on narrow screens: "12月 2025" becomes "12 25". #}
+    <span>{{ month.label[:-1] }}<span class="cost-wide">{{ month.label[-1] }}</span>
+        {%- if loop.first or month.label == "1月" %}<small><span class="cost-wide">{{ (month.year | string)[:2] }}</span>{{ (month.year | string)[2:] }}</small>{% endif %}</span>
     {% endfor %}
 </div>
 {% endmacro %}
 
 {% block content %}
 <section class="intro">
-    <h1>Tesla Cost Tracker</h1>
-    <p class="subtitle">2024 Model 3 Highland · Standard Range · live ownership costs</p>
-    <p class="dashboard-meta data-updated">Data last updated {{ data_coverage.last_updated or "No records" }}</p>
+    <h1>Tesla 用車成本紀錄</h1>
+    <p class="subtitle">2024 Model 3 Highland · 標準續航版 · 實際用車花費</p>
+    <p class="dashboard-meta data-updated">資料更新至 {{ data_coverage.last_updated or "尚無紀錄" }}</p>
 </section>
 
 <section class="dashboard-section">
-    <h2 class="dashboard-section-title">Current Stats</h2>
+    <h2 class="dashboard-section-title">累計數據</h2>
 
     {{ kpi_grid([
-        ("Total Cost", stats.total_cost | money, "all-time"),
-        ("Odometer", stats.odometer_km | number(suffix=" km"), "km driven"),
-        ("Total Cost / km", stats.cost_per_km | money, "all recorded costs"),
-        ("Energy Cost / km", stats.charging_cost_per_km | money, "charging only"),
-        ("Other Cost / km", stats.non_charging_cost_per_km | money, "insurance, tolls, etc."),
-        ("Charging Cost", stats.charging_cost | money, "all-time"),
-        ("Other Costs", stats.non_charging_cost | money, "all-time"),
-        ("Avg Price", stats.avg_price_per_kwh | money, "effective NTD / kWh"),
+        ("總花費", stats.total_cost | money, "累計至今"),
+        ("總里程", stats.odometer_km | number(suffix=" km"), "里程表讀數"),
+        ("每公里總成本", stats.cost_per_km | money, "包含所有花費"),
+        ("每公里電費", stats.charging_cost_per_km | money, "只計算充電"),
+        ("每公里其他費用", stats.non_charging_cost_per_km | money, "保險、通行費等"),
+        ("充電費用", stats.charging_cost | money, "累計至今"),
+        ("其他費用", stats.non_charging_cost | money, "累計至今"),
+        ("平均電價", stats.avg_price_per_kwh | money, "每 kWh，含免費充電"),
     ]) }}
-    <p class="dashboard-note">All-time per-km figures use the current odometer as the denominator.</p>
+    <p class="dashboard-note">累計的每公里成本，是以目前的總里程計算。</p>
 </section>
 
 {% set periods = [
-    ("current_month", "This month"),
-    ("trailing_90_days", "Last 90 days"),
-    ("trailing_365_days", "Last 12 months"),
+    ("current_month", "本月"),
+    ("trailing_90_days", "近 90 天"),
+    ("trailing_365_days", "近 12 個月"),
 ] %}
 <section class="dashboard-section">
     <div class="dashboard-heading-row">
-        <h2 class="dashboard-section-title">Period Performance</h2>
-        <div class="period-tabs" role="group" aria-label="Performance period">
+        <h2 class="dashboard-section-title">各期間表現</h2>
+        <div class="period-tabs" role="group" aria-label="選擇期間">
             {% for key, label in periods %}
             <button type="button" class="period-tab{% if loop.first %} is-active{% endif %}"
                     data-period="{{ key }}" aria-controls="period-{{ key }}"
@@ -113,46 +122,46 @@
     {% for key, label in periods %}
     {% set period = period_summary[key] %}
     {% set cards = [
-        ("Total Cost", period.total_cost | money, "selected period"),
-        ("Distance", period.km_driven | number(suffix=" km"), "odometer delta"),
-        ("Energy Cost / km", period.energy_cost_per_km | money, "charging only"),
-        ("Total Cost / km", period.total_cost_per_km | money, "all recorded costs"),
-        ("Efficiency", period.kwh_per_100km | number(suffix=" kWh"), "charged energy per 100 km"),
+        ("總花費", period.total_cost | money, "所選期間"),
+        ("行駛距離", period.km_driven | number(suffix=" km"), "里程表讀數差"),
+        ("每公里電費", period.energy_cost_per_km | money, "只計算充電"),
+        ("每公里總成本", period.total_cost_per_km | money, "包含所有花費"),
+        ("平均電耗", period.kwh_per_100km | number(suffix=" kWh"), "每 100 公里充電量"),
     ] %}
     {% if key == "current_month" %}
     {% set change = period.cost_per_km_change_pct %}
     {% set cards = cards + [
-        ("vs. Prior Month",
-         "Not comparable" if change is none else "%s%s%%" | format("+" if change > 0 else "", change),
-         "comparable cost / km"),
+        ("與上月相比",
+         "無法比較" if change is none else "%s%s%%" | format("+" if change > 0 else "", change),
+         "同期每公里總成本"),
     ] %}
     {% endif %}
     <div class="period-panel" id="period-{{ key }}"{% if not loop.first %} hidden{% endif %}>
-        <p class="dashboard-meta">{{ period.start_date }} to {{ period.end_date }}{% if period.is_partial %} · partial period{% endif %}{% if period.measured_from %} · per-km figures from odometer readings {{ period.measured_from }} to {{ period.measured_to }}{% endif %}</p>
+        <p class="dashboard-meta">{{ period.start_date }} 至 {{ period.end_date }}{% if period.is_partial %} · 本月尚未結束{% endif %}{% if period.measured_from %} · 每公里數據依 {{ period.measured_from }} 至 {{ period.measured_to }} 的里程表讀數計算{% endif %}</p>
         {{ kpi_grid(cards) }}
     </div>
     {% endfor %}
-    <p class="dashboard-note">Total cost covers the calendar period; distance and the per-km figures cover the span between the odometer readings shown above. Charged energy may not be consumed in the same period; longer views reduce timing noise, and only the 12-month view is sure to include each annual charge once.</p>
+    <p class="dashboard-note">總花費依日曆期間計算；行駛距離和每公里數據，則依上方所列兩次里程表讀數之間的區間計算。充進的電不一定在同一期間用完，期間越長，這種時間差的影響越小。只有近 12 個月的數據，能確保每筆年度費用都剛好計入一次。</p>
 </section>
 
 {# Both views are rendered; static/js/tesla.js only switches which one is
    shown and adds the hover readout. The table carries the same numbers. #}
 <section class="dashboard-section">
     <div class="dashboard-heading-row">
-        <h2 class="dashboard-section-title">Monthly Cost</h2>
+        <h2 class="dashboard-section-title">每月花費</h2>
         {% if monthly_costs.axis.max %}
-        <div class="period-tabs" role="group" aria-label="Chart view">
-            <button type="button" class="period-tab is-active" aria-controls="cost-view-all" aria-pressed="true">All costs</button>
-            <button type="button" class="period-tab" aria-controls="cost-view-charging" aria-pressed="false">Charging only</button>
+        <div class="period-tabs" role="group" aria-label="圖表顯示方式">
+            <button type="button" class="period-tab is-active" aria-controls="cost-view-all" aria-pressed="true">全部費用</button>
+            <button type="button" class="period-tab" aria-controls="cost-view-charging" aria-pressed="false">只看充電</button>
         </div>
         {% endif %}
     </div>
-    <p class="dashboard-meta">Last 12 months · NT$ per calendar month</p>
+    <p class="dashboard-meta">近 12 個月 · 每月金額（NT$）</p>
     {% if monthly_costs.axis.max %}
     <div class="cost-chart" id="cost-view-all">
         <ul class="cost-legend">
-            <li><span class="cost-swatch cost-charging"></span>Charging</li>
-            <li><span class="cost-swatch cost-other"></span>Other costs</li>
+            <li><span class="cost-swatch cost-charging"></span>充電</li>
+            <li><span class="cost-swatch cost-other"></span>其他費用</li>
         </ul>
         {{ cost_plot(monthly_costs.months, monthly_costs.axis, true) }}
     </div>
@@ -160,24 +169,24 @@
         {% if monthly_costs.charging_axis.max %}
         {{ cost_plot(monthly_costs.months, monthly_costs.charging_axis, false) }}
         {% else %}
-        <p>No charging recorded in the last 12 months.</p>
+        <p>近 12 個月沒有充電紀錄。</p>
         {% endif %}
     </div>
     <details class="cost-table">
-        <summary>Show as a table</summary>
+        <summary>以表格顯示</summary>
         <table class="dashboard-table">
             <thead>
                 <tr>
-                    <th>Month</th>
-                    <th class="col-amount">Charging</th>
-                    <th class="col-amount">Other costs</th>
-                    <th class="col-amount">Total</th>
+                    <th>月份</th>
+                    <th class="col-amount">充電</th>
+                    <th class="col-amount">其他費用</th>
+                    <th class="col-amount">合計</th>
                 </tr>
             </thead>
             <tbody>
                 {% for month in monthly_costs.months | reverse %}
                 <tr>
-                    <td>{{ month.label }} {{ month.year }}</td>
+                    <td>{{ month.name }}</td>
                     <td class="col-amount">{{ month.charging_cost | money }}</td>
                     <td class="col-amount">{{ month.non_charging_cost | money }}</td>
                     <td class="col-amount">{{ month.total | money }}</td>
@@ -187,34 +196,34 @@
         </table>
     </details>
     {% else %}
-    <p>No costs recorded in the last 12 months.</p>
+    <p>近 12 個月沒有花費紀錄。</p>
     {% endif %}
 </section>
 
 <section class="dashboard-section data-coverage" aria-labelledby="coverage-title">
-    <h2 class="dashboard-section-title" id="coverage-title">Data Coverage</h2>
+    <h2 class="dashboard-section-title" id="coverage-title">資料範圍</h2>
     <div class="coverage-grid">
         {% for kind, start_date in [
-            ("Charging", data_coverage.charging_start_date),
-            ("Expense", data_coverage.expenses_start_date),
-            ("Odometer", data_coverage.odometer_start_date),
+            ("充電", data_coverage.charging_start_date),
+            ("費用", data_coverage.expenses_start_date),
+            ("里程", data_coverage.odometer_start_date),
         ] %}
-        <p><span>{{ kind }} records</span><strong>Since {{ start_date or "No records" }}</strong></p>
+        <p><span>{{ kind }}紀錄</span><strong>{% if start_date %}{{ start_date }} 起{% else %}尚無紀錄{% endif %}</strong></p>
         {% endfor %}
     </div>
 </section>
 
 <section class="dashboard-section">
-    <h2 class="dashboard-section-title">Recent Charging Sessions</h2>
-    <p class="dashboard-meta">{{ latest_count(recent_charging, "charge") }}</p>
+    <h2 class="dashboard-section-title">最近充電紀錄</h2>
+    <p class="dashboard-meta">最近 {{ recent_charging | length }} 筆</p>
     {% if recent_charging %}
     <table class="dashboard-table">
         <thead>
             <tr>
-                <th class="col-date">Date</th>
-                <th>Provider</th>
+                <th class="col-date">日期</th>
+                <th>充電品牌</th>
                 <th class="col-amount">kWh</th>
-                <th class="col-amount">Amount</th>
+                <th class="col-amount">金額</th>
             </tr>
         </thead>
         <tbody>
@@ -229,49 +238,49 @@
         </tbody>
     </table>
     {% else %}
-    <p>No charging records yet.</p>
+    <p>尚無充電紀錄。</p>
     {% endif %}
 </section>
 
 <section class="dashboard-section">
-    <h2 class="dashboard-section-title">Recent Car Expenses</h2>
-    <p class="dashboard-meta">{{ latest_count(recent_expenses, "record") }}</p>
+    <h2 class="dashboard-section-title">最近用車費用</h2>
+    <p class="dashboard-meta">最近 {{ recent_expenses | length }} 筆</p>
     {% if recent_expenses %}
     <table class="dashboard-table">
         <thead>
             <tr>
-                <th class="col-date">Date</th>
-                <th>Item</th>
-                <th class="col-amount">Amount</th>
+                <th class="col-date">日期</th>
+                <th>項目</th>
+                <th class="col-amount">金額</th>
             </tr>
         </thead>
         <tbody>
             {% for row in recent_expenses %}
             <tr>
                 <td class="col-date">{{ row.date }}</td>
-                <td>{{ row.item or "-" }}</td>
+                <td>{{ expense_names.get(row.item, row.item) or "-" }}</td>
                 <td class="col-amount">{{ row.amount | money }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
     {% else %}
-    <p>No car expense records yet.</p>
+    <p>尚無用車費用紀錄。</p>
     {% endif %}
 </section>
 
 <section class="dashboard-section">
-    <h2 class="dashboard-section-title">Charging by Provider</h2>
-    <p class="dashboard-meta">Effective price per provider (including free charging)</p>
+    <h2 class="dashboard-section-title">各充電品牌比較</h2>
+    <p class="dashboard-meta">各品牌的平均電價（含免費充電）</p>
     <div class="provider-details">
         {% if charging_providers %}
         <table class="dashboard-table">
             <thead>
                 <tr>
-                    <th>Provider</th>
-                    <th class="col-amount">Effective</th>
-                    <th class="col-amount">Paid only</th>
-                    <th class="col-amount">Free energy</th>
+                    <th>充電品牌</th>
+                    <th class="col-amount">平均電價</th>
+                    <th class="col-amount">僅計付費</th>
+                    <th class="col-amount">免費充電</th>
                 </tr>
             </thead>
             <tbody>
@@ -279,14 +288,14 @@
                 <tr>
                     <td>{{ row.provider }}</td>
                     <td class="col-amount">{{ row.avg_price_per_kwh | money(suffix="/kWh") }}</td>
-                    <td class="col-amount">{{ row.paid_avg_price_per_kwh | money("No paid sessions", "/kWh") }}</td>
-                    <td class="col-amount">{{ row.free_kwh | number }} kWh ({{ row.free_sessions }})</td>
+                    <td class="col-amount">{{ row.paid_avg_price_per_kwh | money("無付費紀錄", "/kWh") }}</td>
+                    <td class="col-amount">{{ row.free_kwh | number }} kWh（{{ row.free_sessions }} 次）</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
         {% else %}
-        <p>No charging records yet.</p>
+        <p>尚無充電紀錄。</p>
         {% endif %}
     </div>
 </section>

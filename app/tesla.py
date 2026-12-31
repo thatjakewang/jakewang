@@ -332,8 +332,8 @@ def get_monthly_costs(db: Session):
         cost = costs[month.strftime("%Y-%m")]
         result.append({
             "month": month.strftime("%Y-%m"),
-            "label": month.strftime("%b"),
-            "name": month.strftime("%B %Y"),
+            "label": f"{month.month}月",
+            "name": f"{month.year} 年 {month.month} 月",
             "year": month.year,
             **cost,
             "total": cost["charging_cost"] + cost["non_charging_cost"],

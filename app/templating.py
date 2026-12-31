@@ -64,7 +64,7 @@ def _format_number(value: float | int) -> str:
 # What a null metric renders as. Nulls are meaningful here: a month with no
 # odometer delta has no cost per km, and saying so beats printing a zero that
 # looks like a real measurement.
-NO_DATA = "Not enough data"
+NO_DATA = "資料不足"
 
 
 def number(value, suffix: str = "") -> str:
@@ -72,7 +72,7 @@ def number(value, suffix: str = "") -> str:
 
     No fallback parameter: every unitless metric on the dashboard means the
     same thing by a null. money() takes one because a provider with no paid
-    sessions wants to say that, not "not enough data".
+    sessions wants to say that, not NO_DATA.
     """
     if value is None:
         return NO_DATA

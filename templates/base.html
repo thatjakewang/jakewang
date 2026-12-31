@@ -5,7 +5,7 @@
     content       — page body
     extra_scripts — page-specific JS, loaded at the end of <body>
 
-  Views pass meta_title, optionally meta_description, og_type and
+  Views pass meta_title, optionally page_lang (en), meta_description, og_type and
   structured_data (a dict rendered as JSON-LD), and indexable=True on
   the pages search engines may index (the home page and the articles). An
   article with an image of its own also passes og_image and og_image_alt.
@@ -16,7 +16,7 @@
   menu), and the dashboard's tesla.js. The CSP allows no inline scripts.
 #}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ page_lang | default('en') }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

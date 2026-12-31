@@ -394,7 +394,8 @@ def tesla_dashboard(request: Request, db: Session = Depends(get_db)):
         request=request,
         name="tesla.html",
         context={
-            "meta_title": "Tesla Cost Tracker – Jake Wang",
+            "meta_title": "Tesla 用車成本紀錄 – Jake Wang",
+            "page_lang": "zh-Hant-TW",
             **tesla.get_dashboard(db),
         },
     )

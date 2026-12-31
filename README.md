@@ -67,7 +67,7 @@ default; the header's toggle switches, and the choice is kept in the browser). N
 records land, and nothing needs a second round trip either. It is KPI figures,
 tables and one chart.
 
-The period switch (`This month` / `Last 90 days` / `Last 12 months`) is a
+The period switch (`本月` / `近 90 天` / `近 12 個月`) is a
 client-side toggle: `get_period_summary()` queries every window up front (plus
 the prior month for the comparison), all of them are rendered, and
 `static/js/tesla.js` only shows the selected one. The URL never changes.
@@ -76,7 +76,7 @@ The Monthly Cost chart shows charging and other costs for the last twelve
 calendar months as stacked columns. It is plain HTML and CSS — the template
 sets each bar's height as a percentage — so it renders without JavaScript and
 needs no chart library, which the Content-Security-Policy would not load from
-another host anyway. An `All costs` / `Charging only` switch changes the view: the second
+another host anyway. A `全部費用` / `只看充電` switch changes the view: the second
 draws charging against its own axis, so one large expense such as insurance
 doesn't flatten every other month. Both views are rendered up front, like the
 periods. The same numbers are in a table under the chart.
@@ -471,7 +471,7 @@ writes it is not retry-safe — calling it twice deletes two records.
 |------|-------------|
 | `/` | Home — every article from every category, newest first |
 | `/about/` | About and résumé — unlisted: nothing links to it, and it is `noindex` and absent from the sitemap. Edit the `{% set %}` blocks at the top of `templates/about.html` |
-| `/mytesla/` | Tesla cost dashboard, server-rendered |
+| `/mytesla/` | Tesla cost dashboard, server-rendered, in Traditional Chinese; charging providers keep their own names |
 | `/kintone/…` | 410 Gone: the removed Kintone guides |
 
 ## Caching
