@@ -327,5 +327,8 @@ def test_study_compares_insurance_between_years():
     assert (result["total"], result["share"], result["times_charging"]) == (800, 80, 4.0)
     assert [row["width"] for row in result["years"]] == [100.0, 75.0, 25.0]
     assert (result["falling"], result["change_pct"]) == (True, -75)
+    # Paid in 2024, but the cover runs from the end of that year.
+    first = result["years"][0]
+    assert (first["number"], first["starts"], first["ends"]) == (1, "2024-12-28", "2025-12-27")
     assert study(insurance=years(400, 100, 300))["insurance"]["falling"] is False
     assert study(insurance=years(400))["insurance"] is None

@@ -186,19 +186,19 @@
 <section class="dashboard-section">
     <h2 class="dashboard-section-title">保險費的變化</h2>
     <p>到目前為止，保險一共付了 <strong>{{ insurance.total | money }}</strong>，占總花費的 <strong>{{ insurance.share }}%</strong>{% if insurance.times_charging %}，是充電費用的 {{ insurance.times_charging }} 倍{% endif %}。</p>
-    <ul class="cost-breakdown">
+    <ul class="cost-breakdown insurance-years">
         {% for row in insurance.years %}
         <li>
-            <span>{{ row.year }} 年</span>
+            <span>第 {{ row.number }} 年<small>{{ row.starts[:7] | replace("-", "/") }} – {{ row.ends[:7] | replace("-", "/") }}</small></span>
             <span class="cost-breakdown-track" aria-hidden="true"><span class="cost-other" style="width: {{ row.width }}%"></span></span>
             <span class="cost-breakdown-amount">{{ row.amount | money }}</span>
         </li>
         {% endfor %}
     </ul>
     {% if insurance.change_pct %}
-    <p>{% if insurance.falling %}保費逐年下降，{% endif %}{{ insurance.years[-1].year }} 年比 {{ insurance.years[0].year }} 年{{ "少" if insurance.change_pct < 0 else "多" }}了 {{ insurance.change_pct | abs }}%。</p>
+    <p>{% if insurance.falling %}保費逐年下降，{% endif %}第 {{ insurance.years[-1].number }} 年比第 {{ insurance.years[0].number }} 年{{ "少" if insurance.change_pct < 0 else "多" }}了 {{ insurance.change_pct | abs }}%。</p>
     {% endif %}
-    <p class="dashboard-note">依繳費年度計算。</p>
+    <p class="dashboard-note">保障從每年 12 月 28 日起算，為期一年。最近一次付的是 {{ insurance.years[-1].starts }} 起的保障，已全額計入總花費，所以保障期間剛開始時，每公里總成本會偏高一些。</p>
 </section>
 {% endif %}
 

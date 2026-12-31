@@ -266,7 +266,7 @@ def test_dashboard_is_in_chinese_but_keeps_provider_names(use_db, monkeypatch):
     # The study's sentences carry the live figures.
     assert "充電占 <strong>19%</strong>" in body
     assert "省下 <strong>NT$ 33,400</strong>" in body
-    assert "保費逐年下降，2026 年比 2025 年少了 25%。" in body
+    assert "保費逐年下降，第 2 年比第 1 年少了 25%。" in body
 
 
 def test_dashboard_without_records_leaves_the_study_out(use_db, monkeypatch):

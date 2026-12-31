@@ -82,6 +82,9 @@ PETROL_PRICE_DATE = "2026-12"
 # A provider needs this many sessions before the text names it as the
 # cheapest or the dearest; one odd session shouldn't decide that.
 MIN_SESSIONS = 3
+# The insurance runs for a year from this day (month, day), and is paid on it or
+# in the weeks before. So the premium paid in 2026 covers 2026-12-28 onwards.
+POLICY_START = (12, 28)
 
 # The columns an undo echoes back; the charging ones are also the dashboard table's.
 CHARGING_COLUMNS = "charge_date, provider, amount, kwh"
@@ -412,7 +415,7 @@ def get_insurance_by_year(db: Session):
 
 
 def _insurance_study(years: list[dict], total: float, charging_cost: float) -> dict | None:
-    """The insurance section's figures; None until two years can be compared."""
+    """The insurance section's figures, by policy year; None until there are two."""
     years = [row for row in years if row["amount"]]
     if len(years) < 2 or not total:
         return None
@@ -420,7 +423,16 @@ def _insurance_study(years: list[dict], total: float, charging_cost: float) -> d
     paid = sum(amounts)
     return {
         "years": [
-            {**row, "width": round(row["amount"] / max(amounts) * 100, 1)} for row in years
+            {
+                "number": number,
+                "amount": row["amount"],
+                "starts": date(row["year"], *POLICY_START).isoformat(),
+                "ends": (
+                    date(row["year"] + 1, *POLICY_START) - timedelta(days=1)
+                ).isoformat(),
+                "width": round(row["amount"] / max(amounts) * 100, 1),
+            }
+            for number, row in enumerate(years, start=1)
         ],
         "total": paid,
         "share": round(paid / total * 100),

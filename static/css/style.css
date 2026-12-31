@@ -1038,6 +1038,18 @@ body.nav-open {
     color: var(--meta-color);
 }
 
+/* Insurance by policy year: the dates sit under each year's name */
+.insurance-years li {
+    grid-template-columns: 7.5em 1fr 6.5em;
+}
+
+.insurance-years li small {
+    display: block;
+    color: var(--meta-color);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
 /* Where the study ends and the full figures begin */
 .study-data {
     padding-top: 30px;
