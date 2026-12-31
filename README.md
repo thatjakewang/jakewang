@@ -58,7 +58,7 @@ schema.sql         # reference DDL for rebuilding the database
 ```
 
 The dashboard is rendered server-side: `/mytesla/` calls `get_dashboard()`,
-which resolves twelve queries in one session, and Jinja prints the numbers
+which resolves thirteen queries in one session, and Jinja prints the numbers
 straight into the HTML. The page
 ships one small script of its own, `static/js/tesla.js` for the period
 switch, the chart's view switch and its hover readout; the only other script on the site is `static/js/nav.js` for the

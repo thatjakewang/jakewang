@@ -399,7 +399,45 @@ def get_expenses_by_item(db: Session):
     return [serialize_row(row) for row in rows]
 
 
-def build_study(stats: dict, monthly_costs: dict, providers: list[dict], expenses: list[dict]):
+def get_insurance_by_year(db: Session):
+    """Return the insurance paid in each calendar year, oldest first."""
+    rows = db.execute(text("""
+        SELECT EXTRACT(YEAR FROM date)::int AS year, SUM(amount) AS amount
+        FROM car_expenses
+        WHERE item = 'Insurance'
+        GROUP BY 1
+        ORDER BY 1
+    """)).mappings().all()
+    return [serialize_row(row) for row in rows]
+
+
+def _insurance_study(years: list[dict], total: float, charging_cost: float) -> dict | None:
+    """The insurance section's figures; None until two years can be compared."""
+    years = [row for row in years if row["amount"]]
+    if len(years) < 2 or not total:
+        return None
+    amounts = [row["amount"] for row in years]
+    paid = sum(amounts)
+    return {
+        "years": [
+            {**row, "width": round(row["amount"] / max(amounts) * 100, 1)} for row in years
+        ],
+        "total": paid,
+        "share": round(paid / total * 100),
+        "times_charging": round(paid / charging_cost, 1) if charging_cost else None,
+        # The text only says "every year" when that is what happened.
+        "falling": all(b < a for a, b in zip(amounts, amounts[1:], strict=False)),
+        "change_pct": round((amounts[-1] / amounts[0] - 1) * 100),
+    }
+
+
+def build_study(
+    stats: dict,
+    monthly_costs: dict,
+    providers: list[dict],
+    expenses: list[dict],
+    insurance: list[dict],
+):
     """The figures quoted in the text of the study, from the queries' results.
 
     Computed on every render, so the sentences follow the records. A part is
@@ -455,11 +493,12 @@ def build_study(stats: dict, monthly_costs: dict, providers: list[dict], expense
         "peak": peak,
         "petrol": petrol,
         "price_gap": price_gap,
+        "insurance": _insurance_study(insurance, total, stats["charging_cost"]),
     }
 
 
 def get_dashboard(db: Session):
-    """Return all dashboard data in twelve queries.
+    """Return all dashboard data in thirteen queries.
 
     The page used to fetch this over HTTP, one request per widget before that.
     Now app/main.py calls it directly while rendering, so the whole dashboard
@@ -473,7 +512,10 @@ def get_dashboard(db: Session):
     monthly_costs = get_monthly_costs(db)
     providers = get_charging_by_provider(db)
     return {
-        "study": build_study(stats, monthly_costs, providers, get_expenses_by_item(db)),
+        "study": build_study(
+            stats, monthly_costs, providers,
+            get_expenses_by_item(db), get_insurance_by_year(db),
+        ),
         "stats": stats,
         "data_coverage": get_data_coverage(db),
         "period_summary": get_period_summary(db),

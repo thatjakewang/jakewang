@@ -181,6 +181,27 @@
     {% endif %}
 </section>
 
+{% if study.insurance %}
+{% set insurance = study.insurance %}
+<section class="dashboard-section">
+    <h2 class="dashboard-section-title">保險費的變化</h2>
+    <p>到目前為止，保險一共付了 <strong>{{ insurance.total | money }}</strong>，占總花費的 <strong>{{ insurance.share }}%</strong>{% if insurance.times_charging %}，是充電費用的 {{ insurance.times_charging }} 倍{% endif %}。</p>
+    <ul class="cost-breakdown">
+        {% for row in insurance.years %}
+        <li>
+            <span>{{ row.year }} 年</span>
+            <span class="cost-breakdown-track" aria-hidden="true"><span class="cost-other" style="width: {{ row.width }}%"></span></span>
+            <span class="cost-breakdown-amount">{{ row.amount | money }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if insurance.change_pct %}
+    <p>{% if insurance.falling %}保費逐年下降，{% endif %}{{ insurance.years[-1].year }} 年比 {{ insurance.years[0].year }} 年{{ "少" if insurance.change_pct < 0 else "多" }}了 {{ insurance.change_pct | abs }}%。</p>
+    {% endif %}
+    <p class="dashboard-note">依繳費年度計算。</p>
+</section>
+{% endif %}
+
 {% if study.petrol %}
 {% set petrol = study.petrol %}
 <section class="dashboard-section">

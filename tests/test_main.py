@@ -107,6 +107,7 @@ def sample_dashboard():
     data["study"] = tesla.build_study(
         data["stats"], data["monthly_costs"], data["charging_providers"],
         [{"item": "Toll", "amount": 142574}, {"item": "Dash cam", "amount": 3000}],
+        [{"year": 2025, "amount": 40000}, {"year": 2026, "amount": 30000}],
     )
     return data
 
@@ -265,6 +266,7 @@ def test_dashboard_is_in_chinese_but_keeps_provider_names(use_db, monkeypatch):
     # The study's sentences carry the live figures.
     assert "充電占 <strong>19%</strong>" in body
     assert "省下 <strong>NT$ 33,400</strong>" in body
+    assert "保費逐年下降，2026 年比 2025 年少了 25%。" in body
 
 
 def test_dashboard_without_records_leaves_the_study_out(use_db, monkeypatch):
@@ -273,7 +275,7 @@ def test_dashboard_without_records_leaves_the_study_out(use_db, monkeypatch):
     data["monthly_costs"] = {"months": [], "axis": {"ticks": [], "max": 0},
                              "charging_axis": {"ticks": [], "max": 0}}
     data["charging_providers"] = []
-    data["study"] = tesla.build_study(data["stats"], data["monthly_costs"], [], [])
+    data["study"] = tesla.build_study(data["stats"], data["monthly_costs"], [], [], [])
     monkeypatch.setattr("app.main.tesla.get_dashboard", lambda db: data)
     use_db(FakeDb())
     response = request("GET", "/mytesla/")

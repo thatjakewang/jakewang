@@ -280,11 +280,13 @@ def test_the_configured_api_key_passes():
     assert verify_shortcut_api_key(get_settings().shortcut_api_key) is None
 
 
-def study(providers=(), expenses=(), **stats):
+def study(providers=(), expenses=(), insurance=(), **stats):
     totals = {"2026-01": 100, "2026-02": 700, "2026-03": 200}
     months = [{"month": month, "total": total} for month, total in totals.items()]
     stats = {"total_cost": 1000.0, "charging_cost": 200.0, "odometer_km": 1400, **stats}
-    return tesla.build_study(stats, {"months": months}, list(providers), list(expenses))
+    return tesla.build_study(
+        stats, {"months": months}, list(providers), list(expenses), list(insurance)
+    )
 
 
 def test_study_breaks_the_total_down_largest_first():
@@ -315,3 +317,15 @@ def test_study_only_compares_providers_with_enough_sessions():
     gap = study(providers=rows)["price_gap"]
     assert (gap["low"]["provider"], gap["high"]["provider"], gap["pct"]) == ("B", "A", 25)
     assert study(providers=rows[:1])["price_gap"] is None
+
+
+def test_study_compares_insurance_between_years():
+    def years(*amounts):
+        return [{"year": 2024 + n, "amount": amount} for n, amount in enumerate(amounts)]
+
+    result = study(insurance=years(400, 300, 100))["insurance"]
+    assert (result["total"], result["share"], result["times_charging"]) == (800, 80, 4.0)
+    assert [row["width"] for row in result["years"]] == [100.0, 75.0, 25.0]
+    assert (result["falling"], result["change_pct"]) == (True, -75)
+    assert study(insurance=years(400, 100, 300))["insurance"]["falling"] is False
+    assert study(insurance=years(400))["insurance"] is None
