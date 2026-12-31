@@ -34,32 +34,6 @@
     color-scheme: light; /* the browser's own controls and scrollbars */
 }
 
-/* Dark theme. Light is the default; static/js/theme.js sets data-theme on
-   <html> once the visitor picks dark with the header's toggle. Only colors
-   change, so every rule below this block serves both themes. The page
-   background is also in theme.js, for the browser's theme-color. */
-:root[data-theme="dark"] {
-    --bg-color: #15171c;
-    --text-color: #d4d7dd;
-    --heading-color: #f1f3f5;
-    --link-color: #fb923c;
-    --link-hover: #fdba74;
-    --border-color: #2a2e37;
-    --border-strong: #3a3f4b;
-    --code-block-bg: #1b1e26;
-    --code-block-border: #2a2e37;
-    --code-inline-bg: #262a33;
-    --muted-color: #a3a8b3;
-    --meta-color: #8f95a1;
-    --subtle-bg: #1c1f26;
-    --series-charging: #4c93e6;
-    --series-other: #f07f4c;
-    --header-bg: rgba(21, 23, 28, 0.92);
-    --hover-tint: rgba(255, 255, 255, 0.06);
-    --shadow-color: rgba(0, 0, 0, 0.4);
-    color-scheme: dark;
-}
-
 /* =========================================
    2. Reset & Base Styles
    ========================================= */
@@ -84,7 +58,7 @@ a:hover {
 }
 
 /* Keyboard focus ring for the custom buttons */
-:is(.nav-toggle, .theme-toggle, .period-tab, .cost-column):focus-visible {
+:is(.nav-toggle, .period-tab, .cost-column):focus-visible {
     outline: 2px solid var(--heading-color);
     outline-offset: 2px;
 }
@@ -164,8 +138,8 @@ footer {
 
 /* =========================================
    5. Header & Navigation
-   Full-bleed sticky bar (x.ai-style shell), in both themes.
-   Desktop: horizontal nav, theme toggle, GitHub button.
+   Full-bleed sticky bar (x.ai-style shell).
+   Desktop: horizontal nav, GitHub button.
    Mobile (≤720px): hamburger → full-viewport menu.
    ========================================= */
 .site-header {
@@ -243,47 +217,6 @@ footer {
 .nav-link.is-active {
     color: var(--heading-color);
     font-weight: 400; /* still light; active via color only, no underline */
-}
-
-/* Light / dark switch (static/js/theme.js). The moon shows in the light
-   theme and the sun in the dark one: each is the theme a click leads to. The
-   text label is for the mobile menu, where the button is a full row. */
-.theme-toggle {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--muted-color);
-    font: inherit;
-    cursor: pointer;
-    transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.theme-toggle:hover {
-    color: var(--heading-color);
-    background: var(--subtle-bg);
-}
-
-.theme-toggle svg {
-    width: 18px;
-    height: 18px;
-}
-
-.theme-toggle-label,
-.theme-toggle .theme-for-dark,
-:root[data-theme="dark"] .theme-toggle .theme-for-light {
-    display: none;
-}
-
-:root[data-theme="dark"] .theme-toggle svg.theme-for-dark {
-    display: block;
 }
 
 /* Outline CTA — external profile, not a product funnel */
@@ -470,25 +403,6 @@ body.nav-open {
     .nav-link.is-active {
         color: var(--heading-color);
         opacity: 1;
-    }
-
-    /* A full row with its label, under the links */
-    .theme-toggle {
-        justify-content: flex-start;
-        width: 100%;
-        height: auto;
-        padding: 10px 2px;
-        font-size: 1rem;
-        font-weight: 300;
-    }
-
-    .theme-toggle:hover {
-        background: transparent;
-    }
-
-    .theme-toggle-label.theme-for-light,
-    :root[data-theme="dark"] .theme-toggle-label.theme-for-dark {
-        display: inline;
     }
 
     .header-cta {
