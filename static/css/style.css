@@ -126,13 +126,6 @@ p {
     margin-bottom: 16px;
 }
 
-.intro-bio {
-    font-size: var(--body-size);
-    max-width: 60ch;
-    margin-top: 0;
-    margin-bottom: 30px;
-}
-
 /* =========================================
    4. Layout
    ========================================= */
@@ -438,101 +431,7 @@ body.nav-open {
 }
 
 /* =========================================
-   6. About / Résumé
-   ========================================= */
-
-/* Contact links under the intro */
-.contact-links {
-    margin: 0 0 16px;
-    font-size: 1.1rem;
-}
-
-/* One entry under Experience, Education or Projects: a title, then a meta
-   line, a description or bullet points. */
-.resume-entry {
-    padding: 14px 0;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.resume-entry:last-of-type {
-    border-bottom: none;
-}
-
-.resume-entry h3 {
-    margin: 0;
-    font-size: 1.3rem;
-}
-
-.resume-entry h3 a {
-    color: var(--heading-color);
-}
-
-.resume-entry h3 a:hover {
-    color: var(--link-color);
-}
-
-.resume-entry-meta {
-    margin: 2px 0 0;
-    color: var(--meta-color);
-    font-size: 1rem;
-}
-
-.resume-entry-desc {
-    margin: 4px 0 0;
-    color: var(--muted-color);
-    font-size: 1.1rem;
-    line-height: 1.55;
-}
-
-.resume-entry ul {
-    margin: 8px 0 0;
-    padding-left: 1.2rem;
-    font-size: 1.1rem;
-    line-height: 1.55;
-}
-
-/* Skills list */
-.skill-list {
-    margin: 0;
-}
-
-.skill-group {
-    display: flex;
-    gap: 1.5rem;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.skill-group:last-child {
-    border-bottom: none;
-}
-
-.skill-group dt {
-    flex: 0 0 140px;
-    color: var(--meta-color);
-    font-size: 1rem;
-    line-height: 1.6;
-}
-
-.skill-group dd {
-    margin: 0;
-    font-size: 1.1rem;
-    line-height: 1.6;
-}
-
-@media (max-width: 540px) {
-    .skill-group {
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    .skill-group dt {
-        flex: none;
-    }
-}
-
-/* =========================================
-   7. Articles (Markdown posts and category lists)
+   6. Articles (Markdown posts and category lists)
    ========================================= */
 .post-page,
 .post-list {
@@ -694,7 +593,7 @@ body.nav-open {
 }
 
 /* =========================================
-   8. Dashboard (minimal style)
+   7. Dashboard (minimal style)
    ========================================= */
 
 /* Section heading — h2 underline, a step below the page's own h2 */
@@ -1144,7 +1043,7 @@ body.nav-open {
 }
 
 /* =========================================
-   9. Error Pages (404 / 500)
+   8. Error Pages (404 / 500)
    ========================================= */
 .error-page {
     text-align: center;
@@ -1156,7 +1055,7 @@ body.nav-open {
 }
 
 /* =========================================
-   10. Print
+   9. Print
    ========================================= */
 
 /* Printed or saved as a PDF, a page is its content alone — the about page

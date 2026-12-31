@@ -51,7 +51,7 @@ app/
   tesla.py         # the writes and their undo, and the queries behind the dashboard
   posts.py         # Markdown articles: parsing, validation, category routes
 posts/             # the articles, one folder per category (posts/<category>/*.md)
-templates/         # Jinja page shells (base, about, dashboard, article list + page, error) and shared macros
+templates/         # Jinja page shells (base, dashboard, article list + page, error) and shared macros
 static/            # The JS/CSS the browser gets, plus favicons and article images — no build step
 tests/             # pytest: period maths, write rules, article parsing, response headers and error pages
 schema.sql         # reference DDL for rebuilding the database
@@ -475,7 +475,6 @@ writes it is not retry-safe — calling it twice deletes two records.
 | Path | Description |
 |------|-------------|
 | `/` | Home — every article from every category, newest first |
-| `/about/` | About and résumé — unlisted: nothing links to it, and it is `noindex` and absent from the sitemap. Edit the `{% set %}` blocks at the top of `templates/about.html` |
 | `/mytesla/` | Tesla cost dashboard, server-rendered, in Traditional Chinese; charging providers keep their own names |
 | `/kintone/…` | 410 Gone: the removed Kintone guides |
 

@@ -152,15 +152,8 @@ def test_home_lists_every_article_newest_first():
     assert 'class="post-list"' in body
 
 
-def test_the_about_page_is_unlisted():
-    about = request("GET", "/about/")
-    assert about.status == 200
-    assert about.headers["x-robots-tag"] == "noindex, nofollow"
-    assert b'<meta name="robots" content="noindex, nofollow">' in about.body
-    # Nothing points at it: not the navigation, the home page or the sitemap.
-    assert b"/about/" not in about.body
-    assert b"/about/" not in request("GET", "/").body
-    assert b"/about/" not in request("GET", "/sitemap.xml").body
+def test_the_about_page_is_gone():
+    assert request("GET", "/about/").status == 404
 
 
 def test_pages_are_cached_briefly_and_static_files_for_a_year():
