@@ -63,8 +63,14 @@ straight into the HTML. The page
 ships one small script of its own, `static/js/tesla.js` for the period
 switch, the chart's view switch and its hover readout; the only other script on the site is `static/js/nav.js` for the
 mobile menu. Nothing needs a redeploy when new
-records land, and nothing needs a second round trip either. It is KPI figures,
-tables and one chart.
+records land, and nothing needs a second round trip either.
+
+The page reads as a study first and a dashboard second. The figures in its
+sentences come from `build_study()` in `app/tesla.py` and follow the records;
+the petrol comparison's assumptions are constants at the top of that file.
+Written opinions go stale when the numbers move, so they live in the dated
+`observations` list at the top of `templates/tesla.html`: add a new entry
+rather than rewriting an old one.
 
 The period switch (`本月` / `近 90 天` / `近 12 個月`) is a
 client-side toggle: `get_period_summary()` queries every window up front (plus

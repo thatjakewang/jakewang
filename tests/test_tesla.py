@@ -278,3 +278,40 @@ def test_bad_api_keys_are_401(key):
 def test_the_configured_api_key_passes():
     from app.config import get_settings
     assert verify_shortcut_api_key(get_settings().shortcut_api_key) is None
+
+
+def study(providers=(), expenses=(), **stats):
+    totals = {"2026-01": 100, "2026-02": 700, "2026-03": 200}
+    months = [{"month": month, "total": total} for month, total in totals.items()]
+    stats = {"total_cost": 1000.0, "charging_cost": 200.0, "odometer_km": 1400, **stats}
+    return tesla.build_study(stats, {"months": months}, list(providers), list(expenses))
+
+
+def test_study_breaks_the_total_down_largest_first():
+    result = study(expenses=[{"item": "Insurance", "amount": 750}, {"item": "Toll", "amount": 50}])
+    assert [(row["item"], row["share"]) for row in result["breakdown"]] == [
+        ("Insurance", 75.0), (None, 20.0), ("Toll", 5.0),
+    ]
+    assert result["charging_share"] == 20
+    # The two dearest months, in calendar order.
+    assert [m["month"] for m in result["peak"]["months"]] == ["2026-02", "2026-03"]
+    assert result["peak"]["share"] == 90
+
+
+def test_study_compares_with_petrol_over_the_same_distance(monkeypatch):
+    monkeypatch.setattr(tesla, "PETROL_KM_PER_LITRE", 14)
+    monkeypatch.setattr(tesla, "PETROL_PRICE", 30)
+    assert study()["petrol"]["saving"] == 2800  # 100 litres at 30, less 200
+    assert study(charging_cost=4000.0)["petrol"]["saving"] == -1000
+    assert study(odometer_km=0)["petrol"] is None
+
+
+def test_study_only_compares_providers_with_enough_sessions():
+    def provider(name, price, sessions):
+        return {"provider": name, "avg_price_per_kwh": price, "sessions": sessions}
+
+    rows = [provider("A", 8.0, 9), provider("B", 6.4, 5), provider("Once", 1.2, 1),
+            provider("Credit", 0, 5)]
+    gap = study(providers=rows)["price_gap"]
+    assert (gap["low"]["provider"], gap["high"]["provider"], gap["pct"]) == ("B", "A", 25)
+    assert study(providers=rows[:1])["price_gap"] is None

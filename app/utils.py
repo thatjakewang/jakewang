@@ -4,7 +4,7 @@ Keeps the endpoints thin and their responses consistent:
 - serialize_value / serialize_row : convert raw DB values into JSON-friendly ones
 - create_record                   : shared INSERT -> commit -> envelope flow for POST endpoints
 - delete_latest_record            : shared undo for the DELETE .../latest endpoints
-- fetch_recent                    : shared "10 most recent rows" query for the dashboard tables
+- fetch_recent                    : shared "10 most recent rows" query for the dashboard
 - get_today                       : timezone-aware "today" helper
 """
 
@@ -112,7 +112,7 @@ def delete_latest_record(db: Session, table: str, columns: str, message: str) ->
 def fetch_recent(db: Session, table: str, columns: str, order_col: str = "date") -> list[dict]:
     """Return the 10 most recent rows of a table (newest first), JSON-ready.
 
-    Both recent-record tables on the dashboard share this exact shape: order by
+    Used by the recent charging table on the dashboard. Ordered by
     the record's date column, then id (SERIAL, so insertion order) as the
     tie-breaker. `table` / `columns` / `order_col` are hardcoded by callers
     (never user input), so building the SQL with an f-string is safe here.

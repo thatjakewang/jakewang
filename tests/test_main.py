@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from app import posts
+from app import posts, tesla
 from app.config import get_settings
 from app.database import get_db
 from app.main import CONTENT_SECURITY_POLICY, app
@@ -66,7 +66,8 @@ class FakeDb:
 def sample_dashboard():
     """What tesla.get_dashboard() returns, with made-up numbers."""
     def month(year, number, charging, other):
-        return {"label": f"{number}月", "name": f"{year} 年 {number} 月", "year": year,
+        return {"month": f"{year}-{number:02d}", "label": f"{number}月",
+                "name": f"{year} 年 {number} 月", "year": year,
                 "charging_cost": charging, "non_charging_cost": other, "total": charging + other}
 
     def period(**values):
@@ -79,12 +80,12 @@ def sample_dashboard():
                              "total_cost_per_km", "kwh_per_100km"))
     ticks = [{"value": v, "label": label} for v, label in ((0, "0"), (1000, "1K"), (2000, "2K"))]
     axis = {"ticks": ticks, "max": 2000}
-    return {
+    data = {
         "stats": {"total_cost": 179392.0, "charging_cost": 33818.0, "non_charging_cost": 145574.0,
                   "avg_price_per_kwh": 7.09, "odometer_km": 28799, "cost_per_km": 6.23,
                   "charging_cost_per_km": 1.17, "non_charging_cost_per_km": 5.05},
         "data_coverage": {"charging_start_date": "2024-12-28", "expenses_start_date": "2024-12-28",
-                          "odometer_start_date": None, "last_updated": "2026-12-26"},
+                          "last_updated": "2026-12-26"},
         "period_summary": {
             "current_month": period(is_partial=True, cost_per_km_change_pct=-96.7),
             "trailing_90_days": period(),
@@ -95,20 +96,19 @@ def sample_dashboard():
             "axis": axis, "charging_axis": axis,
         },
         "charging_providers": [
-            {"provider": "TESLA", "avg_price_per_kwh": 7.89, "paid_avg_price_per_kwh": 8.14,
-             "free_kwh": 35.0, "free_sessions": 2},
-            {"provider": "Evalue", "avg_price_per_kwh": 0.0, "paid_avg_price_per_kwh": None,
-             "free_kwh": 72.07, "free_sessions": 4},
+            {"provider": "TESLA", "avg_price_per_kwh": 7.89, "sessions": 62},
+            {"provider": "Evalue", "avg_price_per_kwh": 0.0, "sessions": 4},
         ],
         "recent_charging": [
             {"charge_date": "2026-12-21", "provider": "Evalue", "amount": 54, "kwh": 6.81},
             {"charge_date": "2026-12-20", "provider": "TESLA", "amount": 175, "kwh": 25.0},
         ],
-        "recent_expenses": [
-            {"date": "2026-10-05", "item": "Toll", "amount": 400},
-            {"date": "2026-09-01", "item": "Dash cam", "amount": 3000},
-        ],
     }
+    data["study"] = tesla.build_study(
+        data["stats"], data["monthly_costs"], data["charging_providers"],
+        [{"item": "Toll", "amount": 142574}, {"item": "Dash cam", "amount": 3000}],
+    )
+    return data
 
 
 @pytest.fixture
@@ -260,8 +260,25 @@ def test_dashboard_is_in_chinese_but_keeps_provider_names(use_db, monkeypatch):
     assert '<html lang="zh-Hant-TW">' in body
     assert "<td>TESLA</td>" in body and "<td>Evalue</td>" in body
     # Known expense items are translated; any other is shown as recorded.
-    assert "<td>通行費</td>" in body and "<td>Dash cam</td>" in body
-    assert "資料不足" in body and "無付費紀錄" in body
+    assert "<span>通行費</span>" in body and "<span>Dash cam</span>" in body
+    assert "資料不足" in body
+    # The study's sentences carry the live figures.
+    assert "充電占 <strong>19%</strong>" in body
+    assert "省下 <strong>NT$ 33,400</strong>" in body
+
+
+def test_dashboard_without_records_leaves_the_study_out(use_db, monkeypatch):
+    data = sample_dashboard()
+    data["stats"] = dict.fromkeys(data["stats"], 0)
+    data["monthly_costs"] = {"months": [], "axis": {"ticks": [], "max": 0},
+                             "charging_axis": {"ticks": [], "max": 0}}
+    data["charging_providers"] = []
+    data["study"] = tesla.build_study(data["stats"], data["monthly_costs"], [], [])
+    monkeypatch.setattr("app.main.tesla.get_dashboard", lambda db: data)
+    use_db(FakeDb())
+    response = request("GET", "/mytesla/")
+    assert response.status == 200
+    assert "重點結論" not in response.body.decode()
 
 
 def test_unhandled_error_on_a_page_is_a_generic_html_500(use_db):

@@ -74,7 +74,16 @@ class OdometerReadingCreate(BaseModel):
     reading_date: date = Field(default_factory=get_today)
 
 
-# The columns each table shows on the dashboard and echoes back from an undo.
+# What the study on the dashboard compares electricity with: a mid-size petrol
+# car. Assumptions, not measurements; the page prints both next to the result.
+PETROL_KM_PER_LITRE = 14
+PETROL_PRICE = 32.7  # NT$ per litre, CPC 95 unleaded
+PETROL_PRICE_DATE = "2026-12"
+# A provider needs this many sessions before the text names it as the
+# cheapest or the dearest; one odd session shouldn't decide that.
+MIN_SESSIONS = 3
+
+# The columns an undo echoes back; the charging ones are also the dashboard table's.
 CHARGING_COLUMNS = "charge_date, provider, amount, kwh"
 EXPENSE_COLUMNS = "date, item, amount"
 ODOMETER_COLUMNS = "reading_km, reading_date"
@@ -138,7 +147,6 @@ def get_data_coverage(db: Session):
         SELECT
             (SELECT MIN(charge_date) FROM charging_records) AS charging_start_date,
             (SELECT MIN(date) FROM car_expenses) AS expenses_start_date,
-            (SELECT MIN(reading_date) FROM odometer_readings) AS odometer_start_date,
             GREATEST(
                 (SELECT MAX(charge_date) FROM charging_records),
                 (SELECT MAX(date) FROM car_expenses),
@@ -354,22 +362,20 @@ def get_monthly_costs(db: Session):
 
 
 def get_charging_by_provider(db: Session):
-    """Return charging statistics grouped by provider (Supercharger, Home, etc.).
+    """Return the average price per kWh of each provider (Supercharger, etc.).
 
-    Includes total kWh, total cost, and average price per kWh per provider.
-    NULLIF protects against division by zero.
+    amount is what was really paid, after any credit or promotion, and kwh is
+    always the full charge, so the average shows which provider ends up
+    cheapest with its offers included. NULLIF protects against division by zero.
     """
     query = text("""
         SELECT
             provider,
             COALESCE(SUM(amount) / NULLIF(SUM(kwh), 0), 0) AS avg_price_per_kwh,
-            SUM(amount) FILTER (WHERE amount > 0)
-                / NULLIF(SUM(kwh) FILTER (WHERE amount > 0), 0) AS paid_avg_price_per_kwh,
-            COALESCE(SUM(kwh) FILTER (WHERE amount = 0), 0) AS free_kwh,
-            COUNT(*) FILTER (WHERE amount = 0) AS free_sessions
+            COUNT(*) AS sessions
         FROM charging_records
         GROUP BY provider
-        ORDER BY SUM(amount) DESC
+        ORDER BY avg_price_per_kwh, provider
     """)
     rows = db.execute(query).mappings().all()
 
@@ -382,9 +388,74 @@ def get_recent_charging_records(db: Session):
     return fetch_recent(db, "charging_records", CHARGING_COLUMNS, order_col="charge_date")
 
 
-def get_recent_car_expenses(db: Session):
-    """Return the 10 most recent car expense records (newest first)."""
-    return fetch_recent(db, "car_expenses", EXPENSE_COLUMNS)
+def get_expenses_by_item(db: Session):
+    """Return the all-time total of each kind of car expense, largest first."""
+    rows = db.execute(text("""
+        SELECT item, SUM(amount) AS amount
+        FROM car_expenses
+        GROUP BY item
+        ORDER BY SUM(amount) DESC, item
+    """)).mappings().all()
+    return [serialize_row(row) for row in rows]
+
+
+def build_study(stats: dict, monthly_costs: dict, providers: list[dict], expenses: list[dict]):
+    """The figures quoted in the text of the study, from the queries' results.
+
+    Computed on every render, so the sentences follow the records. A part is
+    None (or empty) when there is not enough data for it, and the template
+    leaves that part out.
+    """
+    total = stats["total_cost"]
+    breakdown = [
+        {"item": item, "amount": amount, "share": round(amount / total * 100, 1)}
+        for item, amount in [
+            (None, stats["charging_cost"]),  # None: charging, not an expense item
+            *((row["item"], row["amount"]) for row in expenses),
+        ]
+        if amount
+    ]
+    breakdown.sort(key=lambda row: row["amount"], reverse=True)
+
+    year_total = sum(month["total"] for month in monthly_costs["months"])
+    top_months = sorted(monthly_costs["months"], key=lambda m: m["total"], reverse=True)[:2]
+    peak = {
+        "months": sorted(top_months, key=lambda m: m["month"]),
+        "share": round(sum(m["total"] for m in top_months) / year_total * 100),
+    } if year_total else None
+
+    petrol = None
+    if stats["odometer_km"] and stats["charging_cost"]:
+        petrol_cost = stats["odometer_km"] / PETROL_KM_PER_LITRE * PETROL_PRICE
+        petrol = {
+            "km_per_litre": PETROL_KM_PER_LITRE,
+            "price": PETROL_PRICE,
+            "price_date": PETROL_PRICE_DATE,
+            "cost_per_km": round(PETROL_PRICE / PETROL_KM_PER_LITRE, 2),
+            # Positive when electricity was cheaper. To the nearest hundred:
+            # the assumptions are no more exact than that.
+            "saving": round(petrol_cost - stats["charging_cost"], -2),
+        }
+
+    priced = sorted(
+        (p for p in providers if p["avg_price_per_kwh"] and p["sessions"] >= MIN_SESSIONS),
+        key=lambda p: p["avg_price_per_kwh"],
+    )
+    price_gap = None
+    if len(priced) > 1:
+        low, high = priced[0], priced[-1]
+        price_gap = {
+            "low": low, "high": high,
+            "pct": round((high["avg_price_per_kwh"] / low["avg_price_per_kwh"] - 1) * 100),
+        }
+
+    return {
+        "charging_share": round(stats["charging_cost"] / total * 100) if total else None,
+        "breakdown": breakdown,
+        "peak": peak,
+        "petrol": petrol,
+        "price_gap": price_gap,
+    }
 
 
 def get_dashboard(db: Session):
@@ -398,14 +469,17 @@ def get_dashboard(db: Session):
     Keys are named after the queries that fill them; the template reads them
     straight out of its context.
     """
+    stats = get_stats(db)
+    monthly_costs = get_monthly_costs(db)
+    providers = get_charging_by_provider(db)
     return {
-        "stats": get_stats(db),
+        "study": build_study(stats, monthly_costs, providers, get_expenses_by_item(db)),
+        "stats": stats,
         "data_coverage": get_data_coverage(db),
         "period_summary": get_period_summary(db),
-        "monthly_costs": get_monthly_costs(db),
-        "charging_providers": get_charging_by_provider(db),
+        "monthly_costs": monthly_costs,
+        "charging_providers": providers,
         "recent_charging": get_recent_charging_records(db),
-        "recent_expenses": get_recent_car_expenses(db),
     }
 
 

@@ -1000,39 +1000,48 @@ body.nav-open {
     white-space: nowrap;
 }
 
-/* Data Coverage */
-.coverage-grid {
+/* All-time cost by kind: name, a bar as long as its share, amount */
+.cost-breakdown {
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+}
+
+.cost-breakdown li {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    grid-template-columns: 5.5em 1fr 9.5em;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
 }
 
-.coverage-grid p {
-    margin: 0;
-    padding: 14px;
-    border-left: 2px solid var(--border-strong);
-    font-size: 12px;
+.cost-breakdown-track {
+    height: 10px;
 }
 
-.coverage-grid span,
-.coverage-grid strong {
+.cost-breakdown-track span {
     display: block;
+    min-width: 2px;
+    height: 100%;
+    border-radius: 2px;
 }
 
-.coverage-grid span {
+.cost-breakdown-amount {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.cost-breakdown-amount small {
+    display: inline-block;
+    min-width: 4em;
     color: var(--meta-color);
-    margin-bottom: 4px;
 }
 
-.coverage-grid strong {
-    color: var(--heading-color);
-    font-weight: 600;
-}
-
-@media (max-width: 620px) {
-    .coverage-grid {
-        grid-template-columns: 1fr;
-    }
+/* Where the study ends and the full figures begin */
+.study-data {
+    padding-top: 30px;
+    border-top: 1px solid var(--border-strong);
 }
 
 /* Minimal table — only horizontal dividers, no full grid */

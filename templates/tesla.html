@@ -23,12 +23,22 @@
 </div>
 {% endmacro %}
 
+{# The hand-written part of the study: (date, [paragraphs]), newest first. The
+   numbers around it move, so an entry keeps its date and stays as written. #}
+{% set observations = [
+    ("2026-12", [
+        "過去一年有兩個月的花費特別高：3 月換了輪胎，11 月繳了保險。",
+    ]),
+] %}
+
 {# Expense items are logged in English by the iPhone Shortcut. One that isn't
    listed here is shown as it was recorded. #}
 {% set expense_names = {
     "Insurance": "保險",
     "Maintenance": "保養維修",
     "Subscription": "訂閱服務",
+    "Tire": "輪胎",
+    "Tires": "輪胎",
     "Toll": "通行費",
 } %}
 
@@ -82,67 +92,38 @@
 
 {% block content %}
 <section class="intro">
-    <h1>Tesla 用車成本紀錄</h1>
-    <p class="subtitle">2024 Model 3 Highland · 標準續航版 · 實際用車花費</p>
-    <p class="dashboard-meta data-updated">資料更新至 {{ data_coverage.last_updated or "尚無紀錄" }}</p>
+    <h1>Tesla 用車成本研究</h1>
+    <p class="subtitle">2024 Model 3 Highland · 標準續航版 · 用自己的紀錄，算出開電動車真正的花費</p>
+    <p class="dashboard-meta data-updated">資料更新至 {{ data_coverage.last_updated or "尚無紀錄" }} · 文中數字會隨新紀錄自動更新</p>
 </section>
 
+{% if study.breakdown %}
 <section class="dashboard-section">
-    <h2 class="dashboard-section-title">累計數據</h2>
-
+    <h2 class="dashboard-section-title">重點結論</h2>
+    <p>從 {{ [data_coverage.charging_start_date, data_coverage.expenses_start_date] | select | min }} 開始記錄到現在，這台車總共花了 <strong>{{ stats.total_cost | money }}</strong>（不含購車價與折舊）。其中充電占 <strong>{{ study.charging_share }}%</strong>，保險、保養、通行費等其他費用占 <strong>{{ 100 - study.charging_share }}%</strong>。</p>
     {{ kpi_grid([
-        ("總花費", stats.total_cost | money, "累計至今"),
-        ("總里程", stats.odometer_km | number(suffix=" km"), "里程表讀數"),
-        ("每公里總成本", stats.cost_per_km | money, "包含所有花費"),
-        ("每公里電費", stats.charging_cost_per_km | money, "只計算充電"),
-        ("每公里其他費用", stats.non_charging_cost_per_km | money, "保險、通行費等"),
-        ("充電費用", stats.charging_cost | money, "累計至今"),
-        ("其他費用", stats.non_charging_cost | money, "累計至今"),
-        ("平均電價", stats.avg_price_per_kwh | money, "每 kWh，含免費充電"),
+        ("總花費", stats.total_cost | money, "不含購車價與折舊"),
+        ("充電占比", "%s%%" | format(study.charging_share), "占總花費"),
+        ("每公里總成本", stats.cost_per_km | money, "其中電費 " ~ (stats.charging_cost_per_km | money)),
     ]) }}
-    <p class="dashboard-note">累計的每公里成本，是以目前的總里程計算。</p>
 </section>
 
-{% set periods = [
-    ("current_month", "本月"),
-    ("trailing_90_days", "近 90 天"),
-    ("trailing_365_days", "近 12 個月"),
-] %}
 <section class="dashboard-section">
-    <div class="dashboard-heading-row">
-        <h2 class="dashboard-section-title">各期間表現</h2>
-        <div class="period-tabs" role="group" aria-label="選擇期間">
-            {% for key, label in periods %}
-            <button type="button" class="period-tab{% if loop.first %} is-active{% endif %}"
-                    data-period="{{ key }}" aria-controls="period-{{ key }}"
-                    aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
-            {% endfor %}
-        </div>
-    </div>
-    {% for key, label in periods %}
-    {% set period = period_summary[key] %}
-    {% set cards = [
-        ("總花費", period.total_cost | money, "所選期間"),
-        ("行駛距離", period.km_driven | number(suffix=" km"), "里程表讀數差"),
-        ("每公里電費", period.energy_cost_per_km | money, "只計算充電"),
-        ("每公里總成本", period.total_cost_per_km | money, "包含所有花費"),
-        ("平均電耗", period.kwh_per_100km | number(suffix=" kWh"), "每 100 公里充電量"),
-    ] %}
-    {% if key == "current_month" %}
-    {% set change = period.cost_per_km_change_pct %}
-    {% set cards = cards + [
-        ("與上月相比",
-         "無法比較" if change is none else "%s%s%%" | format("+" if change > 0 else "", change),
-         "同期每公里總成本"),
-    ] %}
+    <h2 class="dashboard-section-title">錢花到哪裡去</h2>
+    <ul class="cost-breakdown">
+        {% for row in study.breakdown %}
+        <li>
+            <span>{{ "充電" if row.item is none else expense_names.get(row.item, row.item) }}</span>
+            <span class="cost-breakdown-track" aria-hidden="true"><span class="{{ "cost-charging" if row.item is none else "cost-other" }}" style="width: {{ row.share }}%"></span></span>
+            <span class="cost-breakdown-amount">{{ row.amount | money }}<small>{{ row.share }}%</small></span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if study.peak %}
+    <p>花費並不平均。近 12 個月裡，光是 {{ study.peak.months | map(attribute="name") | join("和 ") }}，就占了這段期間花費的 {{ study.peak.share }}%。</p>
     {% endif %}
-    <div class="period-panel" id="period-{{ key }}"{% if not loop.first %} hidden{% endif %}>
-        <p class="dashboard-meta">{{ period.start_date }} 至 {{ period.end_date }}{% if period.is_partial %} · 本月尚未結束{% endif %}{% if period.measured_from %} · 每公里數據依 {{ period.measured_from }} 至 {{ period.measured_to }} 的里程表讀數計算{% endif %}</p>
-        {{ kpi_grid(cards) }}
-    </div>
-    {% endfor %}
-    <p class="dashboard-note">總花費依日曆期間計算；行駛距離和每公里數據，則依上方所列兩次里程表讀數之間的區間計算。充進的電不一定在同一期間用完，期間越長，這種時間差的影響越小。只有近 12 個月的數據，能確保每筆年度費用都剛好計入一次。</p>
 </section>
+{% endif %}
 
 {# Both views are rendered; static/js/tesla.js only switches which one is
    shown and adds the hover readout. The table carries the same numbers. #}
@@ -200,17 +181,117 @@
     {% endif %}
 </section>
 
-<section class="dashboard-section data-coverage" aria-labelledby="coverage-title">
-    <h2 class="dashboard-section-title" id="coverage-title">資料範圍</h2>
-    <div class="coverage-grid">
-        {% for kind, start_date in [
-            ("充電", data_coverage.charging_start_date),
-            ("費用", data_coverage.expenses_start_date),
-            ("里程", data_coverage.odometer_start_date),
-        ] %}
-        <p><span>{{ kind }}紀錄</span><strong>{% if start_date %}{{ start_date }} 起{% else %}尚無紀錄{% endif %}</strong></p>
-        {% endfor %}
+{% if study.petrol %}
+{% set petrol = study.petrol %}
+<section class="dashboard-section">
+    <h2 class="dashboard-section-title">和油車比，能源費差多少</h2>
+    <p>到目前為止，每公里電費是 <strong>{{ stats.charging_cost_per_km | money }}</strong>。如果換成一台每公升跑 {{ petrol.km_per_litre }} 公里的中型油車，每公里油錢大約是 <strong>{{ petrol.cost_per_km | money }}</strong>。以目前的總里程 {{ stats.odometer_km | number }} 公里計算，能源費大約{{ "省下" if petrol.saving >= 0 else "多花了" }} <strong>{{ petrol.saving | abs | money }}</strong>。</p>
+    <p class="dashboard-note">油車數字是假設，不是實測：油耗 {{ petrol.km_per_litre }} km/L，95 無鉛汽油每公升 {{ petrol.price | money }}（中油 {{ petrol.price_date }} 牌價）。這裡只比較能源費，沒有計入兩種車在保險、稅金和保養上的差別。</p>
+</section>
+{% endif %}
+
+<section class="dashboard-section">
+    <h2 class="dashboard-section-title">充電品牌差多少</h2>
+    {% if study.price_gap %}
+    {% set low, high = study.price_gap.low, study.price_gap.high %}
+    <p>把各種優惠和行銷活動都算進去，平均下來最便宜的是 {{ low.provider }}，平均每度 {{ low.avg_price_per_kwh | money }}；最貴的是 {{ high.provider }}，平均每度 {{ high.avg_price_per_kwh | money }}，高出約 {{ study.price_gap.pct }}%。</p>
+    {% endif %}
+    <p class="dashboard-note">平均電價＝實際付出的總金額 ÷ 實際充進的總度數。用充電金或優惠折抵的部分不算花費，但度數照算，所以反映的是我真正付出的價格，不是牌價。</p>
+    <div class="provider-details">
+        {% if charging_providers %}
+        <table class="dashboard-table">
+            <thead>
+                <tr>
+                    <th>充電品牌</th>
+                    <th class="col-amount">平均電價</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in charging_providers %}
+                <tr>
+                    <td>{{ row.provider }}</td>
+                    <td class="col-amount">{{ row.avg_price_per_kwh | money(suffix="/kWh") }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p>尚無充電紀錄。</p>
+        {% endif %}
     </div>
+</section>
+
+{% if observations %}
+<section class="dashboard-section">
+    <h2 class="dashboard-section-title">我的觀察</h2>
+    {% for day, paragraphs in observations %}
+    <h3>{{ day }}</h3>
+    {% for paragraph in paragraphs %}
+    <p>{{ paragraph }}</p>
+    {% endfor %}
+    {% endfor %}
+</section>
+{% endif %}
+
+<section class="dashboard-section study-data">
+    <h2>完整數據</h2>
+</section>
+
+<section class="dashboard-section">
+    <h2 class="dashboard-section-title">累計數據</h2>
+
+    {{ kpi_grid([
+        ("總花費", stats.total_cost | money, "累計至今"),
+        ("總里程", stats.odometer_km | number(suffix=" km"), "里程表讀數"),
+        ("每公里總成本", stats.cost_per_km | money, "包含所有花費"),
+        ("每公里電費", stats.charging_cost_per_km | money, "只計算充電"),
+        ("每公里其他費用", stats.non_charging_cost_per_km | money, "保險、通行費等"),
+        ("充電費用", stats.charging_cost | money, "累計至今"),
+        ("其他費用", stats.non_charging_cost | money, "累計至今"),
+        ("平均電價", stats.avg_price_per_kwh | money, "每 kWh，實付金額計算"),
+    ]) }}
+    <p class="dashboard-note">累計的每公里成本，是以目前的總里程計算。</p>
+</section>
+
+{% set periods = [
+    ("current_month", "本月"),
+    ("trailing_90_days", "近 90 天"),
+    ("trailing_365_days", "近 12 個月"),
+] %}
+<section class="dashboard-section">
+    <div class="dashboard-heading-row">
+        <h2 class="dashboard-section-title">各期間表現</h2>
+        <div class="period-tabs" role="group" aria-label="選擇期間">
+            {% for key, label in periods %}
+            <button type="button" class="period-tab{% if loop.first %} is-active{% endif %}"
+                    data-period="{{ key }}" aria-controls="period-{{ key }}"
+                    aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+            {% endfor %}
+        </div>
+    </div>
+    {% for key, label in periods %}
+    {% set period = period_summary[key] %}
+    {% set cards = [
+        ("總花費", period.total_cost | money, "所選期間"),
+        ("行駛距離", period.km_driven | number(suffix=" km"), "里程表讀數差"),
+        ("每公里電費", period.energy_cost_per_km | money, "只計算充電"),
+        ("每公里總成本", period.total_cost_per_km | money, "包含所有花費"),
+        ("平均電耗", period.kwh_per_100km | number(suffix=" kWh"), "每 100 公里充電量"),
+    ] %}
+    {% if key == "current_month" %}
+    {% set change = period.cost_per_km_change_pct %}
+    {% set cards = cards + [
+        ("與上月相比",
+         "無法比較" if change is none else "%s%s%%" | format("+" if change > 0 else "", change),
+         "同期每公里總成本"),
+    ] %}
+    {% endif %}
+    <div class="period-panel" id="period-{{ key }}"{% if not loop.first %} hidden{% endif %}>
+        <p class="dashboard-meta">{{ period.start_date }} 至 {{ period.end_date }}{% if period.is_partial %} · 本月尚未結束{% endif %}{% if period.measured_from %} · 每公里數據依 {{ period.measured_from }} 至 {{ period.measured_to }} 的里程表讀數計算{% endif %}</p>
+        {{ kpi_grid(cards) }}
+    </div>
+    {% endfor %}
+    <p class="dashboard-note">總花費依日曆期間計算；行駛距離和每公里數據，則依上方所列兩次里程表讀數之間的區間計算。充進的電不一定在同一期間用完，期間越長，這種時間差的影響越小。只有近 12 個月的數據，能確保每筆年度費用都剛好計入一次。</p>
 </section>
 
 <section class="dashboard-section">
@@ -240,64 +321,6 @@
     {% else %}
     <p>尚無充電紀錄。</p>
     {% endif %}
-</section>
-
-<section class="dashboard-section">
-    <h2 class="dashboard-section-title">最近用車費用</h2>
-    <p class="dashboard-meta">最近 {{ recent_expenses | length }} 筆</p>
-    {% if recent_expenses %}
-    <table class="dashboard-table">
-        <thead>
-            <tr>
-                <th class="col-date">日期</th>
-                <th>項目</th>
-                <th class="col-amount">金額</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for row in recent_expenses %}
-            <tr>
-                <td class="col-date">{{ row.date }}</td>
-                <td>{{ expense_names.get(row.item, row.item) or "-" }}</td>
-                <td class="col-amount">{{ row.amount | money }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p>尚無用車費用紀錄。</p>
-    {% endif %}
-</section>
-
-<section class="dashboard-section">
-    <h2 class="dashboard-section-title">各充電品牌比較</h2>
-    <p class="dashboard-meta">各品牌的平均電價（含免費充電）</p>
-    <div class="provider-details">
-        {% if charging_providers %}
-        <table class="dashboard-table">
-            <thead>
-                <tr>
-                    <th>充電品牌</th>
-                    <th class="col-amount">平均電價</th>
-                    <th class="col-amount">僅計付費</th>
-                    <th class="col-amount">免費充電</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for row in charging_providers %}
-                <tr>
-                    <td>{{ row.provider }}</td>
-                    <td class="col-amount">{{ row.avg_price_per_kwh | money(suffix="/kWh") }}</td>
-                    <td class="col-amount">{{ row.paid_avg_price_per_kwh | money("無付費紀錄", "/kWh") }}</td>
-                    <td class="col-amount">{{ row.free_kwh | number }} kWh（{{ row.free_sessions }} 次）</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        {% else %}
-        <p>尚無充電紀錄。</p>
-        {% endif %}
-    </div>
 </section>
 {% endblock %}
 
